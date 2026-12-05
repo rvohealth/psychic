@@ -28,8 +28,17 @@ describe('generateOpenapiReduxBindings', () => {
     apiImport: 'emptyAdminApi',
   }
 
+  let originalBypassCliPrompt: string | undefined
+
   beforeAll(() => {
+    originalBypassCliPrompt = process.env.BYPASS_CLI_PROMPT
     process.env.BYPASS_CLI_PROMPT = '1'
+  })
+
+  // spec files share a process, so put back what the next file expects
+  afterAll(() => {
+    if (originalBypassCliPrompt === undefined) delete process.env.BYPASS_CLI_PROMPT
+    else process.env.BYPASS_CLI_PROMPT = originalBypassCliPrompt
   })
 
   beforeEach(async () => {
