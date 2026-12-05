@@ -10,7 +10,7 @@ Thanks for helping out. This guide covers getting from a fresh clone to a pull r
 
 ## Prerequisites
 
-- **Node.js 26 or 24.** Psychic supports Node 24 and newer. Node 26 is the primary CI and release runtime. CI also runs on Node 24, and the unit specs run on Node 25 as well. Runtime code and published types must keep working on Node 24.
+- **Node.js 26 or 24.** Psychic supports Node 24 and newer. Node 26 is the primary CI and release runtime. CI also runs on Node 24. Runtime code and published types must keep working on Node 24.
 - **pnpm 12.14.0.** It is pinned in the `packageManager` field of `package.json`, with a hash. The easiest way to get it is corepack, which reads that pin.
   - **Node 24.12.0 or later:** run `corepack enable`.
   - **Node 24 releases older than 24.12.0** bundle corepack 0.34.4 or older. That corepack can't launch pnpm 12, so every `pnpm` command fails with `MODULE_NOT_FOUND` for `.../pnpm/12.14.0/bin/pnpm.cjs`. Run `npm i -g corepack@0.34.7` first (or anything newer), then `corepack enable`. Upgrading Node also fixes it.
@@ -77,7 +77,7 @@ pnpm psy db:migrate   # after pulling new migrations
 | Format                                     | `pnpm format`                                             | n/a                            |
 | Build the package                          | `pnpm build`                                              | Check build (Node 26, 24)      |
 | Type-check the package, specs and test app | `pnpm build:test-app`                                     | Check build (Node 26, 24)      |
-| Unit specs                                 | `pnpm uspec`                                              | Unit tests (Node 26, 24, 25)   |
+| Unit specs                                 | `pnpm uspec`                                              | Unit tests (Node 26, 24)       |
 | Feature specs                              | `pnpm fspec`                                              | Feature tests (Node 24)        |
 | Generated files are committed              | `pnpm psy sync`, then `git diff` must be empty            | Ensure no sync diffs (Node 26) |
 | Cooldown policy                            | see [Dependencies](#dependencies-and-supply-chain-policy) | every job, via `pnpm install`  |

@@ -132,6 +132,7 @@
     "@types/supertest": "^6.0.3",
     "@typescript-eslint/parser": "^8.57.1",
     "@typescript/analyze-trace": "^0.10.1",
+    "@vitest/eslint-plugin": "^1.6.28",
     "commander": "^14.0.3",
     "dotenv": "^16.4.5",
     "eslint": "^10.0.0",
@@ -155,7 +156,7 @@
     "typedoc": "^0.28.17",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.1",
-    "vitest": "^4.1.0",
+    "vitest": "^5.1.2",
     "winston": "^3.14.2"
   },
   "packageManager": "pnpm@12.14.0+sha512.c18ba6d87993d3d164cb5e8948f32b2c06ee854487e06cd8d86781342fb3e5bb4634367034711e86802baa9c37bea906ce1929ad08d70884c97d801df13389a6"
