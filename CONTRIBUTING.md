@@ -110,7 +110,7 @@ pnpm puppeteer browsers install firefox
 
 The browser has to be installed by that explicit command, because dependency build scripts are blocked (see `allowBuilds` below).
 
-Then run `pnpm fspec`. It accepts a file or directory like `pnpm uspec`, and `it.only` needs `allowOnly: true` in `spec/features/vite.config.ts`. The global setup starts the client's Vite dev server on port 3000 (`pnpm client:fspec`), and the specs start the Psychic server on port 7778 (`DEV_SERVER_PORT`), so keep both ports free. Set `HEADLESS=0` to watch the browser, or `DEBUG=1` to see its output.
+Then run `pnpm fspec`. It accepts a file or directory like `pnpm uspec`, and `it.only` needs `allowOnly: true` in `spec/features/vite.config.ts`. The global setup starts the client's Vite dev server on port 3000 (`pnpm client:fspec`), and the specs start the Psychic server on port 7778 (`DEV_SERVER_PORT`), so keep both ports free. Like the unit specs, feature spec files share one process and run in a new order every time (repeat one with `--sequence.seed=<seed>`): the app and its server start once per run, and each file gets a page in a fresh browser context of one shared Firefox. Set `HEADLESS=0` to watch the browser, or `DEBUG=1` to see its output.
 
 ## Dependencies and supply-chain policy
 
