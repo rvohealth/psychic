@@ -97,7 +97,7 @@ pnpm uspec spec/unit/controller/              # one directory
 
 To run one example with `it.only`, temporarily add `allowOnly: true` to `spec/unit/vite.config.ts`. Don't commit that change.
 
-The unit spec files a worker runs share one process (`isolate: false`) and run in a new order every time. A spec file must therefore restore whatever it changes, such as `process.env`, globals, fake timers, process listeners and module state, before the next file runs. To repeat a failing order, pass the seed printed at the start of the run: `pnpm uspec --sequence.seed=<seed>`. A spec that needs `vi.mock`, `vi.doMock` or `vi.resetModules` is named `*.isolated.spec.ts`, which runs in a process of its own.
+The unit spec files a worker runs share one process (`isolate: false`) and run in a new order every time. A spec file must therefore restore whatever it changes, such as `process.env`, globals, fake timers, process listeners and module state, before the next file runs. To repeat a failing order, pass the seed printed at the start of the run and use one worker, as CI does: `PSYCHIC_UNIT_MAX_WORKERS=1 pnpm uspec --sequence.seed=<seed>`. With more than one worker, the seed fixes the order in which files are queued but not which files share a process, so a failure that depends on an earlier file can disappear. A spec that needs `vi.mock`, `vi.doMock` or `vi.resetModules` is named `*.isolated.spec.ts`, which runs in a process of its own.
 
 ### Feature specs
 
