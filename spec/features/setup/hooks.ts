@@ -1,6 +1,6 @@
 import { Dream, DreamApp } from '@rvoh/dream'
 import { provideDreamViteMatchers, truncate } from '@rvoh/dream-spec-helpers'
-import { providePuppeteerViteMatchers } from '@rvoh/psychic-spec-helpers'
+import { providePuppeteerViteMatchers, resetBrowserState } from '@rvoh/psychic-spec-helpers'
 import { Page } from 'puppeteer'
 import { PsychicServer } from '../../../src/package-exports/index.js'
 import initializePsychicApp from '../../../test-app/src/cli/helpers/initializePsychicApp.js'
@@ -48,6 +48,14 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await truncate(DreamApp)
+})
+
+// Each file starts in a fresh browser context, but the specs within a file share its page. Clear the
+// page's cookies and localStorage/sessionStorage after every spec, so no spec inherits the previous
+// one's session. On Firefox it first waits up to 2 seconds for requests still in flight; it ends by
+// navigating to about:blank. Details: resetBrowserState's TSDoc in @rvoh/psychic-spec-helpers.
+afterEach(async () => {
+  await resetBrowserState()
 })
 
 afterAll(async () => {
