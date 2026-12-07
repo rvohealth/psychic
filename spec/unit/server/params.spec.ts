@@ -63,7 +63,7 @@ describe('Params', () => {
           const now = CalendarDate.today()
           expect(Params.for({ email: 'how', password: 'yadoin', birthdate: now }, User3)).toEqual({
             email: 'how',
-            birthdate: expect.toEqualCalendarDate(now),
+            birthdate: expect.toEqualCalendarDate(now) as CalendarDate,
           })
         })
       })
@@ -1370,7 +1370,7 @@ describe('Params', () => {
 
       it('permits a valid string representation of a datetime', () => {
         expect(Params.for({ lastSeenAt: now.toISO() }, Pet)).toEqual({
-          lastSeenAt: expect.toEqualDateTime(now),
+          lastSeenAt: expect.toEqualDateTime(now) as DateTime,
         })
       })
 
@@ -1417,13 +1417,13 @@ describe('Params', () => {
 
       it('permits a valid string representation of a date', () => {
         expect(Params.for({ birthdate: today.toISO() }, User)).toEqual({
-          birthdate: expect.toEqualCalendarDate(today),
+          birthdate: expect.toEqualCalendarDate(today) as CalendarDate,
         })
       })
 
       it('permits a valid string representation of a datetime', () => {
         expect(Params.for({ birthdate: today.toDateTime().toISO() }, User)).toEqual({
-          birthdate: expect.toEqualCalendarDate(today),
+          birthdate: expect.toEqualCalendarDate(today) as CalendarDate,
         })
       })
 
@@ -1462,7 +1462,7 @@ describe('Params', () => {
 
       it('permits a valid string representation of a time', () => {
         expect(Params.for({ start: now.toISO() }, Availability)).toEqual({
-          start: expect.toEqualClockTime(now),
+          start: expect.toEqualClockTime(now) as ClockTime,
         })
       })
 
@@ -1498,7 +1498,7 @@ describe('Params', () => {
 
       it('permits a valid string representation of a time', () => {
         expect(Params.for({ starttz: now.toISO() }, Availability)).toEqual({
-          starttz: expect.toEqualClockTimeTz(now),
+          starttz: expect.toEqualClockTimeTz(now) as ClockTimeTz,
         })
       })
 

@@ -199,11 +199,11 @@ importers:
         specifier: ^2.45.0
         version: 2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3)
       '@rvoh/dream-spec-helpers':
-        specifier: ^2.5.0
-        version: 2.5.0(@types/node@26.6.3)(@types/pg@8.11.8)(pg@8.12.0)
+        specifier: ^2.6.0
+        version: 2.6.0(@types/node@26.6.3)(@types/pg@8.11.8)(pg@8.12.0)(vitest@5.1.2(@types/node@26.6.3)(jsdom@26.1.0(supports-color@10.2.2))(vite@7.3.6(@types/node@26.6.3)(tsx@4.23.12)(yaml@2.8.2)))
       '@rvoh/psychic-spec-helpers':
-        specifier: 3.7.0
-        version: 3.7.0(@rvoh/dream@2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3))(@types/node@26.6.3)(@types/supertest@6.0.3)(puppeteer@25.8.0(yauzl@2.10.0))(supertest@7.3.0(supports-color@10.2.2))(typescript@5.9.3)
+        specifier: 3.8.0
+        version: 3.8.0(@rvoh/dream@2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3))(@types/node@26.6.3)(@types/supertest@6.0.3)(puppeteer@25.8.0(yauzl@2.10.0))(supertest@7.3.0(supports-color@10.2.2))(typescript@5.9.3)(vitest@5.1.2(@types/node@26.6.3)(jsdom@26.1.0(supports-color@10.2.2))(vite@7.3.6(@types/node@26.6.3)(tsx@4.23.12)(yaml@2.8.2)))
       '@types/koa':
         specifier: ^3.0.1
         version: 3.0.1
@@ -803,13 +803,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@rvoh/dream-spec-helpers@2.5.0':
-    resolution: {integrity: sha512-bAquEYFOrt7+5/8oL0tG8dCLmu2KR3Xc8t6VmjDwQaFmYY830TktE8Nqn4cQoj87qbbKoPUY5rWVrK6QLpWzAw==}
+  '@rvoh/dream-spec-helpers@2.6.0':
+    resolution: {integrity: sha512-lXQuOJotRFGZXAVezH4oO0461qJnk1W0t/wNcwMR0gahsy7YuU0L65zq+Jd7ToEBO9YBV47EwweaKh6tClCczQ==}
     engines: {node: '>=24'}
     peerDependencies:
       '@types/node': '*'
       '@types/pg': '*'
       pg: '*'
+      vitest: ^5.0.0
 
   '@rvoh/dream@2.45.0':
     resolution: {integrity: sha512-pntowAWOaZKhQ+xMjAdEcr0ecrJh2IB9ouSYbMs5eQWcd092oa1WLLrY1NIZwA26HrZqPSrfv579NQWWC0Uocw==}
@@ -830,8 +831,8 @@ packages:
       typescript:
         optional: true
 
-  '@rvoh/psychic-spec-helpers@3.7.0':
-    resolution: {integrity: sha512-bE/5U62e/W3bzty1vLHRnHL1uF5rNZwXdCxdrE05ESahz4JjCHtPx09FShv/L0Krk64VvpfF04uxoQvOg5b6PQ==}
+  '@rvoh/psychic-spec-helpers@3.8.0':
+    resolution: {integrity: sha512-L7fGhc4T5ikt69Uw8Va2Cw2wWuBbhrbSuUEgnagTOxiRCdin9f/Tbwzrv9ORaJX2uIgbvcH3f+PA2dbG0bIJ9Q==}
     engines: {node: '>=24'}
     peerDependencies:
       '@rvoh/dream': '*'
@@ -840,6 +841,7 @@ packages:
       puppeteer: '>=24.15.0'
       supertest: '*'
       typescript: '*'
+      vitest: ^5.0.0
 
   '@shikijs/engine-oniguruma@3.23.0':
     resolution: {integrity: sha512-1nWINwKXxKKLqPibT5f4pAFLej9oZzQTsby8942OTlsJzOBZ0MWKiwzMsd+jhzu8YPCHAswGnnN1YtQfirL35g==}
@@ -2931,7 +2933,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.64.12':
     optional: true
 
-  '@rvoh/dream-spec-helpers@2.5.0(@types/node@26.6.3)(@types/pg@8.11.8)(pg@8.12.0)':
+  '@rvoh/dream-spec-helpers@2.6.0(@types/node@26.6.3)(@types/pg@8.11.8)(pg@8.12.0)(vitest@5.1.2(@types/node@26.6.3)(jsdom@26.1.0(supports-color@10.2.2))(vite@7.3.6(@types/node@26.6.3)(tsx@4.23.12)(yaml@2.8.2)))':
     dependencies:
       '@types/node': 26.6.3
       '@types/pg': 8.11.8
@@ -2939,6 +2941,7 @@ snapshots:
       dotenv: 17.4.2
       pg: 8.12.0
       pluralize-esm: 9.0.5
+      vitest: 5.1.2(@types/node@26.6.3)(jsdom@26.1.0(supports-color@10.2.2))(vite@7.3.6(@types/node@26.6.3)(tsx@4.23.12)(yaml@2.8.2))
 
   '@rvoh/dream@2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3)':
     dependencies:
@@ -2955,7 +2958,7 @@ snapshots:
       '@types/pg': 8.11.8
       typescript: 5.9.3
 
-  '@rvoh/psychic-spec-helpers@3.7.0(@rvoh/dream@2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3))(@types/node@26.6.3)(@types/supertest@6.0.3)(puppeteer@25.8.0(yauzl@2.10.0))(supertest@7.3.0(supports-color@10.2.2))(typescript@5.9.3)':
+  '@rvoh/psychic-spec-helpers@3.8.0(@rvoh/dream@2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3))(@types/node@26.6.3)(@types/supertest@6.0.3)(puppeteer@25.8.0(yauzl@2.10.0))(supertest@7.3.0(supports-color@10.2.2))(typescript@5.9.3)(vitest@5.1.2(@types/node@26.6.3)(jsdom@26.1.0(supports-color@10.2.2))(vite@7.3.6(@types/node@26.6.3)(tsx@4.23.12)(yaml@2.8.2)))':
     dependencies:
       '@rvoh/dream': 2.45.0(@types/node@26.6.3)(@types/pg@8.11.8)(commander@14.0.3)(kysely@0.29.0)(pg@8.12.0)(pluralize-esm@9.0.5)(typescript@5.9.3)
       '@types/node': 26.6.3
@@ -2967,6 +2970,7 @@ snapshots:
       puppeteer: 25.8.0(yauzl@2.10.0)
       supertest: 7.3.0(supports-color@10.2.2)
       typescript: 5.9.3
+      vitest: 5.1.2(@types/node@26.6.3)(jsdom@26.1.0(supports-color@10.2.2))(vite@7.3.6(@types/node@26.6.3)(tsx@4.23.12)(yaml@2.8.2))
 
   '@shikijs/engine-oniguruma@3.23.0':
     dependencies:
