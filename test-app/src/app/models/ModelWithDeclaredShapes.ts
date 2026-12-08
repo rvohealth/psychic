@@ -1,4 +1,4 @@
-import { CalendarDate, DateTime, Decorators } from '@rvoh/dream'
+import { CalendarDate, ClockTime, ClockTimeTz, DateTime, Decorators } from '@rvoh/dream'
 import { DreamColumn } from '@rvoh/dream/types'
 import ApplicationModel from './ApplicationModel.js'
 
@@ -117,11 +117,6 @@ export default class ModelWithDeclaredShapes extends ApplicationModel {
   @deco.Virtual('json')
   public jsonVirtual: object | undefined
 
-  // `'bigint'` is not a Dream shorthand, so only a declaration that gets past
-  // the types (as this cast does, or plain JavaScript) names it
-  @deco.Virtual('bigint' as never)
-  public bigintVirtual: string | undefined
-
   // end: @deco.Virtual attributes whose shape is more than a primitive
 
   // begin: an array declared through `items`, beside the `integer[]` shorthands below
@@ -203,6 +198,36 @@ export default class ModelWithDeclaredShapes extends ApplicationModel {
 
   @deco.Virtual({ type: ['integer[]', 'null'] })
   public nullableIntegerArrayObjectForm: number[] | null | undefined
+
+  @deco.Virtual('bigint')
+  public bigintStringForm: string | undefined
+
+  @deco.Virtual({ type: 'bigint' })
+  public bigintObjectForm: string | undefined
+
+  @deco.Virtual('uuid')
+  public uuidStringForm: string | undefined
+
+  @deco.Virtual({ type: 'uuid' })
+  public uuidObjectForm: string | undefined
+
+  @deco.Virtual('datetime')
+  public datetimeStringForm: DateTime | undefined
+
+  @deco.Virtual({ type: 'datetime' })
+  public datetimeObjectForm: DateTime | undefined
+
+  @deco.Virtual('time')
+  public timeStringForm: ClockTime | undefined
+
+  @deco.Virtual({ type: 'time' })
+  public timeObjectForm: ClockTime | undefined
+
+  @deco.Virtual('timetz')
+  public timetzStringForm: ClockTimeTz | undefined
+
+  @deco.Virtual({ type: 'timetz' })
+  public timetzObjectForm: ClockTimeTz | undefined
 
   // end: the sample of primitive shorthands
 }

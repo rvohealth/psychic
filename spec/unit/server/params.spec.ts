@@ -287,6 +287,11 @@ describe('Params', () => {
           'integerArray',
           'nullableInteger',
           'nullableIntegerArray',
+          'bigint',
+          'uuid',
+          'datetime',
+          'time',
+          'timetz',
         ]
 
         const submittedValues = [
@@ -301,6 +306,10 @@ describe('Params', () => {
           false,
           null,
           {},
+          '12345678901234567890',
+          'b7f0f0a4-3c1e-4d0a-9a51-6f1f2b9c8e11',
+          '10:30:00',
+          '10:30:00Z',
         ]
 
         // what Params.for answers for one value: the value it returns, with a
@@ -315,7 +324,10 @@ describe('Params', () => {
             const comparable = (castValue: unknown): unknown =>
               Array.isArray(castValue)
                 ? castValue.map(comparable)
-                : castValue instanceof CalendarDate || castValue instanceof DateTime
+                : castValue instanceof CalendarDate ||
+                    castValue instanceof DateTime ||
+                    castValue instanceof ClockTime ||
+                    castValue instanceof ClockTimeTz
                   ? `${castValue.constructor.name}:${castValue.toISO()}`
                   : castValue
             return { value: comparable(result[property]) }
@@ -438,21 +450,51 @@ describe('Params', () => {
         })
       })
 
-      context('a declaration naming a cast type that is not a Dream shorthand', () => {
-        // only a declaration that got past the types can name `'bigint'`, as
-        // ModelWithDeclaredShapes#bigintVirtual does; Dream expands it to
-        // `{ type: 'object' }`, but Params.for casts it as it always has
+      context('a shorthand Dream 2.46.0 added', () => {
+        // ModelWithDeclaredShapes declares each in string form, e.g.
+        // `bigintStringForm`; the object form casts the same (above)
 
-        it('casts a value as before', () => {
-          expect(Params.for({ bigintVirtual: 123 }, ModelWithDeclaredShapes)).toEqual({
-            bigintVirtual: '123',
+        it('casts `bigint` to an integer string and refuses anything else', () => {
+          expect(Params.for({ bigintStringForm: 123 }, ModelWithDeclaredShapes)).toEqual({
+            bigintStringForm: '123',
           })
+          expect(
+            paramErrorsFrom(() => Params.for({ bigintStringForm: '1.5' }, ModelWithDeclaredShapes)),
+          ).toEqual({ bigintStringForm: ['expected bigint'] })
+          expect(
+            paramErrorsFrom(() => Params.for({ bigintStringForm: {} }, ModelWithDeclaredShapes)),
+          ).toEqual({ bigintStringForm: ['expected bigint'] })
         })
 
-        it('still refuses an object', () => {
-          expect(paramErrorsFrom(() => Params.for({ bigintVirtual: {} }, ModelWithDeclaredShapes))).toEqual({
-            bigintVirtual: ['expected bigint'],
+        it('casts `uuid` and refuses a string that is not one', () => {
+          const uuid = 'b7f0f0a4-3c1e-4d0a-9a51-6f1f2b9c8e11'
+          expect(Params.for({ uuidStringForm: uuid }, ModelWithDeclaredShapes)).toEqual({
+            uuidStringForm: uuid,
           })
+          expect(
+            paramErrorsFrom(() => Params.for({ uuidStringForm: 'not-a-uuid' }, ModelWithDeclaredShapes)),
+          ).toEqual({ uuidStringForm: ['expected uuid'] })
+        })
+
+        it('casts `datetime` to a DateTime, as `date-time`', () => {
+          const result = Params.for(
+            { datetimeStringForm: '2026-11-19T10:00:00.000Z' },
+            ModelWithDeclaredShapes,
+          )
+          expect(result.datetimeStringForm).toBeInstanceOf(DateTime)
+          expect(result.datetimeStringForm).toEqualDateTime(DateTime.fromISO('2026-11-19T10:00:00.000Z'))
+        })
+
+        it('casts `time` to a ClockTime and `timetz` to a ClockTimeTz', () => {
+          const result = Params.for(
+            { timeStringForm: '10:30:00', timetzStringForm: '10:30:00Z' },
+            ModelWithDeclaredShapes,
+          )
+          expect(result.timeStringForm).toBeInstanceOf(ClockTime)
+          expect(result.timetzStringForm).toBeInstanceOf(ClockTimeTz)
+          expect(
+            paramErrorsFrom(() => Params.for({ timeStringForm: 'noon' }, ModelWithDeclaredShapes)),
+          ).toEqual({ timeStringForm: ['expected ISO time string'] })
         })
       })
     })
@@ -1720,6 +1762,34 @@ describe('Params', () => {
                 ).toThrow(ParamValidationError)
               })
             })
+          })
+        })
+
+        context("Dream's shorthand names `date-time` and `decimal`", () => {
+          it('casts `date-time` as `datetime`', () => {
+            const now = DateTime.now()
+            const cast: DateTime = Params.cast({ lastSeenAt: now.toISO() }, 'lastSeenAt', 'date-time')
+            expect(cast).toEqualDateTime(now)
+            expect(() => Params.cast({ lastSeenAt: '1.2' }, 'lastSeenAt', 'date-time')).toThrow(
+              ParamValidationError,
+            )
+          })
+
+          it('casts `decimal` as `number`', () => {
+            const cast: number = Params.cast({ amount: '5.5' }, 'amount', 'decimal')
+            expect(cast).toEqual(5.5)
+            expect(() => Params.cast({ amount: 'five' }, 'amount', 'decimal')).toThrow(ParamValidationError)
+          })
+
+          it('casts their arrays', () => {
+            const cast: number[] = Params.cast({ amounts: ['5.5', 2] }, 'amounts', 'decimal[]')
+            expect(cast).toEqual([5.5, 2])
+            const dates: DateTime[] = Params.cast(
+              { dates: ['2026-11-19T10:00:00.000Z'] },
+              'dates',
+              'date-time[]',
+            )
+            expect(dates[0]).toEqualDateTime(DateTime.fromISO('2026-11-19T10:00:00.000Z'))
           })
         })
 

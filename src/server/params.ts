@@ -2,14 +2,12 @@ import { CalendarDate, ClockTime, ClockTimeTz, DateTime, Dream, DreamApp } from 
 import {
   OpenapiSchemaArray,
   OpenapiSchemaBody,
-  OpenapiSchemaBodyShorthand,
   OpenapiSchemaInteger,
   OpenapiSchemaNumber,
   OpenapiSchemaObjectBase,
   OpenapiSchemaPrimitiveGeneric,
   OpenapiSchemaPropertiesShorthand,
   OpenapiSchemaString,
-  OpenapiShorthandPrimitiveTypes,
 } from '@rvoh/dream/openapi'
 import {
   DreamAttributes,
@@ -276,9 +274,7 @@ export default class Params {
     // cast from the declaration as Dream expands it, so a shorthand declared
     // in object form (`{ type: 'decimal' }`) is cast as its string form
     // (`'decimal'`) is
-    const primitiveCast =
-      primitiveCastFromOpenapi(DreamApp.system.expandOpenapiShorthand(declaredShape)) ??
-      castOfNonShorthandDeclaration(declaredShape)
+    const primitiveCast = primitiveCastFromOpenapi(DreamApp.system.expandOpenapiShorthand(declaredShape))
     if (!primitiveCast) return validateAgainstDeclaredShape(dreamClass, columnName, paramValue)
 
     throwIfBareValueForArrayCast(columnName, paramValue, primitiveCast.expectedType)
@@ -488,11 +484,13 @@ export default class Params {
         throw new ParamValidationError(paramName, [typeToError(expectedType)])
 
       case 'datetime':
+      case 'date-time':
       case 'date': {
         let dateClass: typeof DateTime | typeof CalendarDate
 
         switch (expectedType) {
           case 'datetime':
+          case 'date-time':
             dateClass = DateTime
             break
           case 'date':
@@ -570,7 +568,8 @@ export default class Params {
           throw new ParamValidationError(paramName, [typeToError(expectedType)])
         return paramValue as ReturnType
 
-      case 'number': {
+      case 'number':
+      case 'decimal': {
         if (typeof paramValue === 'number') {
           if (!Number.isFinite(paramValue))
             throw new ParamValidationError(paramName, [typeToError(expectedType)])
@@ -602,7 +601,9 @@ export default class Params {
       case 'bigint[]':
       case 'boolean[]':
       case 'datetime[]':
+      case 'date-time[]':
       case 'date[]':
+      case 'decimal[]':
       case 'integer[]':
       case 'json[]':
       case 'number[]':
@@ -765,9 +766,9 @@ export type ValidatedReturnType<ExpectedType, OptsType> = ExpectedType extends R
         ? EnumValue[number]
         : never
       : string
-    : ExpectedType extends 'number'
+    : ExpectedType extends 'number' | 'decimal'
       ? number
-      : ExpectedType extends 'datetime'
+      : ExpectedType extends 'datetime' | 'date-time'
         ? DateTime
         : ExpectedType extends 'date'
           ? CalendarDate
@@ -787,7 +788,7 @@ export type ValidatedReturnType<ExpectedType, OptsType> = ExpectedType extends R
                         ? null
                         : ExpectedType extends 'uuid'
                           ? string
-                          : ExpectedType extends 'datetime[]'
+                          : ExpectedType extends 'datetime[]' | 'date-time[]'
                             ? DateTime[]
                             : ExpectedType extends 'date[]'
                               ? CalendarDate[]
@@ -803,7 +804,7 @@ export type ValidatedReturnType<ExpectedType, OptsType> = ExpectedType extends R
                                       : string[]
                                     : ExpectedType extends 'bigint[]'
                                       ? string[]
-                                      : ExpectedType extends 'number[]'
+                                      : ExpectedType extends 'number[]' | 'decimal[]'
                                         ? number[]
                                         : ExpectedType extends 'integer[]'
                                           ? number[]
@@ -1148,29 +1149,6 @@ function primitiveCastFromOpenapi(
   return expectedType ? { expectedType, allowNull } : null
 }
 
-/**
- * The cast for a declaration naming a cast type that is not a Dream shorthand
- * (`'bigint'`, `'uuid'`, `'time'`, `'datetime'`, alone or with `'null'`),
- * which only an untyped declaration can name. Dream expands such a string to
- * `{ type: 'object' }`, which accepts any object, so it is cast as it always
- * has been, which refuses an object.
- */
-function castOfNonShorthandDeclaration(
-  declaration: OpenapiShorthandPrimitiveTypes | OpenapiSchemaBodyShorthand,
-): { expectedType: PsychicParamsPrimitiveLiteral; allowNull: boolean } | null {
-  if (Array.isArray(declaration)) {
-    const nonNullDeclaration = declaration.find(type => type !== 'null')
-    const cast = castOfNonShorthandDeclaration(
-      nonNullDeclaration as OpenapiShorthandPrimitiveTypes | OpenapiSchemaBodyShorthand,
-    )
-    return cast ? { ...cast, allowNull: true } : null
-  }
-
-  return typeof declaration === 'string' && NON_SHORTHAND_CAST_TYPES.includes(declaration)
-    ? { expectedType: declaration as PsychicParamsPrimitiveLiteral, allowNull: false }
-    : null
-}
-
 function openapiTypeToCastType(
   openapiType: string | undefined,
   format: string | undefined,
@@ -1192,6 +1170,12 @@ function openapiTypeToCastType(
           return 'datetime'
         case 'uuid':
           return 'uuid'
+        case 'bigint':
+          return 'bigint'
+        case 'clock-time':
+          return 'time'
+        case 'clock-time-tz':
+          return 'timetz'
         default:
           return 'string'
       }
@@ -1200,27 +1184,13 @@ function openapiTypeToCastType(
   }
 }
 
-// the cast types a declaration can name that are not Dream shorthands; every
-// Dream shorthand is cast from its expansion
-const NON_SHORTHAND_CAST_TYPES: string[] = [
-  'bigint',
-  'bigint[]',
-  'datetime',
-  'datetime[]',
-  'null[]',
-  'time',
-  'time[]',
-  'timetz',
-  'timetz[]',
-  'uuid',
-  'uuid[]',
-] satisfies PsychicParamsPrimitiveLiteral[]
-
 const typeToErrorMap: Record<PsychicParamsPrimitiveLiteral, string> = {
   bigint: 'expected bigint',
   boolean: 'expected boolean',
   date: 'expecting ISO date string',
   datetime: 'expecting ISO datetime string',
+  'date-time': 'expecting ISO datetime string',
+  decimal: 'expected number or string number',
   integer: 'expected integer or string integer',
   json: 'expected an object',
   null: 'expecting null',
@@ -1234,6 +1204,8 @@ const typeToErrorMap: Record<PsychicParamsPrimitiveLiteral, string> = {
   'boolean[]': 'expected boolean array',
   'date[]': 'expecting ISO date string array',
   'datetime[]': 'expecting ISO datetime string array',
+  'date-time[]': 'expecting ISO datetime string array',
+  'decimal[]': 'expected number or string number array',
   'integer[]': 'expected integer or string integer array',
   'json[]': 'expected an object array',
   'null[]': 'expecting null array',
@@ -1255,6 +1227,8 @@ const arrayTypeToNonArrayTypeMap = {
   'boolean[]': 'boolean',
   'date[]': 'date',
   'datetime[]': 'datetime',
+  'date-time[]': 'date-time',
+  'decimal[]': 'decimal',
   'integer[]': 'integer',
   'json[]': 'json',
   'null[]': 'null',
