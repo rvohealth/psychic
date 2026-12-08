@@ -270,12 +270,9 @@ export default class Params {
   ): unknown {
     const declaredShape = DreamApp.system.modelDeclaredShape(dreamClass, columnName)?.shape
 
-    // Dream 2.47.0 and later refuse a @deco.Virtual with no shape at boot, so
-    // this is reached only with an older Dream
-    if (!declaredShape)
-      throw new Error(
-        `${dreamClass.name}#${columnName} is a @deco.Virtual attribute with no declared shape, so Params.for cannot cast it. Declare a shape, for example @deco.Virtual('string'). @rvoh/dream 2.47.0 and later refuse this declaration at boot.`,
-      )
+    // @rvoh/dream 2.47.0 and later refuse a @deco.Virtual with no shape at
+    // boot, so this is reached only with an older Dream
+    if (!declaredShape) throw new Error(`Unable to infer params cast type for virtual column: ${columnName}`)
 
     // cast from the declaration as Dream expands it, so a shorthand declared
     // in object form (`{ type: 'decimal' }`) is cast as its string form
