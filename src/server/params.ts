@@ -72,11 +72,11 @@ export default class Params {
    * of objects or a composition, is checked as submitted with Dream's check,
    * the same one every save runs, and is returned as submitted. A primitive
    * `@deco.Virtual`/`@deco.Encrypted` shape (or an array of primitives) is cast
-   * as any column's is and then checked only against the declared enum. Only
-   * the cast itself checks its format (a `date`, `date-time` or `uuid` value
-   * must be one to be cast); any other format, such as `email`, and the other
-   * constraints (`maxLength`, `pattern`, `minimum` and the like) are not
-   * checked here. A `null` or `undefined` element of a declared array of
+   * as any column's is and then checked with that same check against the
+   * whole declaration: its enum, its format and its other constraints
+   * (`maxLength`, `pattern`, `minimum` and the like). A date, date-time, time
+   * or timetz is checked as the string submitted, as OpenAPI checks it, and
+   * returned hydrated. A `null` or `undefined` element of a declared array of
    * primitives is rejected, whichever form declares the array (`'integer[]'`,
    * `{ type: 'integer[]' }` or `{ type: 'array', items: { type: 'integer' } }`),
    * since its items schema excludes null; `null` for the whole array is
@@ -252,8 +252,9 @@ export default class Params {
    * Casts and checks a `@deco.Virtual`/`@deco.Encrypted` attribute against its
    * declared shape. A primitive (or an array of primitives) is cast as today,
    * so `'true'` and `"5"` arriving from a query string still pass, and is then
-   * checked against the declared enum (an array with a `null` or `undefined`
-   * element is rejected first); any other shape (an object, an array of
+   * checked against the declared shape with Dream's checker: its enum and every
+   * other constraint, such as `maxLength` or `pattern` (an array with a `null`
+   * or `undefined` element is rejected first); any other shape (an object, an array of
    * objects, a composition) is validated as submitted, without coercion. The
    * cast is read from the declaration as Dream expands it, so a shorthand
    * declared in object form (`{ type: 'date' }`) is cast as its string form
@@ -290,22 +291,20 @@ export default class Params {
       allowNull: primitiveCast.allowNull || DreamApp.system.openapiSchemaAcceptsNull(declaredSchema),
     })
 
-    const allowedValues = declaredEnumValues(declaredSchema)
-    if (allowedValues && castValue !== null && castValue !== undefined) {
-      // A date or date-time is checked as the JSON string it arrives as, as
-      // the OpenAPI enum checks it: the cast hydrates it into a CalendarDate
-      // or DateTime, which never equals a string. Every other primitive is
-      // checked after the cast, so a query-string number or boolean still
-      // matches a numeric or boolean enum.
-      const comparedValue = HYDRATED_DATE_CAST_TYPES.includes(primitiveCast.expectedType)
-        ? jsonPrimitiveForEnumCheck(paramValue)
-        : castValue
-      const comparedValues = (Array.isArray(comparedValue) ? comparedValue : [comparedValue]).filter(
-        value => value !== null && value !== undefined,
+    // Check the value against the declared shape with Dream's checker, the
+    // one Dream runs at save: its enum and every other constraint
+    // (`maxLength`, `pattern`, `minimum` and the like). The value is checked
+    // in its JSON form, as the OpenAPI request validator sees it: a date,
+    // date-time, time or timetz as the string submitted, since the cast
+    // hydrates it into a CalendarDate, DateTime, ClockTime or ClockTimeTz,
+    // which never equals a string; any other primitive as cast, so a
+    // query-string number or boolean still matches a numeric or boolean enum.
+    if (castValue !== null && castValue !== undefined)
+      validateAgainstDeclaredShape(
+        dreamClass,
+        columnName,
+        HYDRATED_CAST_TYPES.includes(primitiveCast.expectedType) ? submittedJsonForm(paramValue) : castValue,
       )
-      if (!comparedValues.every(value => allowedValues.includes(value)))
-        throw new ParamValidationError(columnName, ['did not match expected enum values'])
-    }
 
     return castValue
   }
@@ -1014,7 +1013,7 @@ const DB_TYPE_TO_CAST_TYPE: Record<string, PsychicParamsPrimitiveLiteral> = {
 function validateAgainstDeclaredShape(
   dreamClass: typeof Dream,
   columnName: string,
-  paramValue: PsychicParamsPrimitive | PsychicParamsDictionary | PsychicParamsDictionary[],
+  paramValue: unknown,
 ): unknown {
   const check = DreamApp.system.validateDeclaredShape(dreamClass, columnName, paramValue)
   if (check.isValid) return paramValue
@@ -1048,28 +1047,34 @@ function throwIfStringForJSONColumn(
   if (stringIndex !== -1) throw new ParamValidationError(columnName, [`/${stringIndex} ${message}`])
 }
 
-/**
- * The enum a declared primitive (or each element of a declared array of
- * primitives) is limited to, if it declares one.
- */
-function declaredEnumValues(schema: OpenapiSchemaBody): readonly unknown[] | null {
-  const schemaRecord = schema as { enum?: unknown; items?: { enum?: unknown } }
-  if (Array.isArray(schemaRecord.enum)) return schemaRecord.enum as unknown[]
-  if (Array.isArray(schemaRecord.items?.enum)) return schemaRecord.items.enum as unknown[]
-  return null
-}
+// the cast types whose cast value is an object (a CalendarDate, DateTime,
+// ClockTime or ClockTimeTz) rather than the JSON value submitted
+const HYDRATED_CAST_TYPES: PsychicParamsPrimitiveLiteral[] = [
+  'date',
+  'date[]',
+  'datetime',
+  'datetime[]',
+  'time',
+  'time[]',
+  'timetz',
+  'timetz[]',
+]
 
-const HYDRATED_DATE_CAST_TYPES: PsychicParamsPrimitiveLiteral[] = ['date', 'date[]', 'datetime', 'datetime[]']
-
 /**
- * A submitted date or date-time (or array of them) as the JSON primitive an
- * enum lists: a string trimmed as the cast trims it, or the JSON form of a
- * CalendarDate or DateTime passed in directly.
+ * A submitted date, date-time, time or timetz (or array of them) in its JSON
+ * form: a string trimmed as the cast trims it, or the JSON form of a
+ * CalendarDate, DateTime, ClockTime or ClockTimeTz passed in directly.
  */
-function jsonPrimitiveForEnumCheck(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(jsonPrimitiveForEnumCheck)
+function submittedJsonForm(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(submittedJsonForm)
   if (typeof value === 'string') return value.trim()
-  if (value instanceof CalendarDate || value instanceof DateTime) return value.toJSON()
+  if (
+    value instanceof CalendarDate ||
+    value instanceof DateTime ||
+    value instanceof ClockTime ||
+    value instanceof ClockTimeTz
+  )
+    return value.toJSON()
   return value
 }
 

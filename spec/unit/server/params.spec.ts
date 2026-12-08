@@ -160,7 +160,7 @@ describe('Params', () => {
           expect(Params.for({ enumVirtual: 'red' }, ModelWithDeclaredShapes)).toEqual({ enumVirtual: 'red' })
           expect(paramErrorsFrom(() => Params.for({ enumVirtual: 'blue' }, ModelWithDeclaredShapes))).toEqual(
             {
-              enumVirtual: ['did not match expected enum values'],
+              enumVirtual: ['must be equal to one of the allowed values'],
             },
           )
         })
@@ -200,8 +200,8 @@ describe('Params', () => {
                 ),
               ),
             ).toEqual({
-              dateEnumVirtual: ['did not match expected enum values'],
-              dateTimeEnumVirtual: ['did not match expected enum values'],
+              dateEnumVirtual: ['must be equal to one of the allowed values'],
+              dateTimeEnumVirtual: ['must be equal to one of the allowed values'],
             })
           })
 
@@ -210,7 +210,7 @@ describe('Params', () => {
               paramErrorsFrom(() =>
                 Params.for({ dateTimeEnumVirtual: '2026-11-19T10:00:00Z' }, ModelWithDeclaredShapes),
               ),
-            ).toEqual({ dateTimeEnumVirtual: ['did not match expected enum values'] })
+            ).toEqual({ dateTimeEnumVirtual: ['must be equal to one of the allowed values'] })
           })
 
           it('checks each element of an array, and returns the hydrated elements', () => {
@@ -240,10 +240,57 @@ describe('Params', () => {
                 ),
               ),
             ).toEqual({
-              dateEnumArrayVirtual: ['did not match expected enum values'],
-              dateTimeEnumArrayVirtual: ['did not match expected enum values'],
+              dateEnumArrayVirtual: ['/1 must be equal to one of the allowed values'],
+              dateTimeEnumArrayVirtual: ['/1 must be equal to one of the allowed values'],
             })
           })
+        })
+
+        context('a declared enum on a time or timetz', () => {
+          it('compares the string as submitted and returns the hydrated value', () => {
+            const result: Record<string, unknown> = Params.for(
+              { timeEnumVirtual: '09:00:00', timetzEnumVirtual: '09:00:00Z' },
+              ModelWithDeclaredShapes,
+            )
+            expect(result['timeEnumVirtual']).toBeInstanceOf(ClockTime)
+            expect(result['timetzEnumVirtual']).toBeInstanceOf(ClockTimeTz)
+
+            expect(
+              paramErrorsFrom(() =>
+                Params.for(
+                  { timeEnumVirtual: '10:00:00', timetzEnumVirtual: '10:00:00Z' },
+                  ModelWithDeclaredShapes,
+                ),
+              ),
+            ).toEqual({
+              timeEnumVirtual: ['must be equal to one of the allowed values'],
+              timetzEnumVirtual: ['must be equal to one of the allowed values'],
+            })
+          })
+        })
+
+        it("checks a primitive's other declared constraints, not only its enum", () => {
+          expect(Params.for({ maxLengthVirtual: 'abc' }, ModelWithDeclaredShapes)).toEqual({
+            maxLengthVirtual: 'abc',
+          })
+          expect(
+            paramErrorsFrom(() => Params.for({ maxLengthVirtual: 'abcd' }, ModelWithDeclaredShapes)),
+          ).toEqual({ maxLengthVirtual: ['must NOT have more than 3 characters'] })
+
+          // a query-string integer is cast before the check
+          expect(Params.for({ minimumVirtual: '2' }, ModelWithDeclaredShapes)).toEqual({ minimumVirtual: 2 })
+          expect(paramErrorsFrom(() => Params.for({ minimumVirtual: '0' }, ModelWithDeclaredShapes))).toEqual(
+            {
+              minimumVirtual: ['must be >= 1'],
+            },
+          )
+        })
+
+        it("checks a date-time as submitted against the declaration's format", () => {
+          // the datetime cast also reads a date, but the declaration says date-time
+          expect(
+            paramErrorsFrom(() => Params.for({ dateTimeStringForm: '2026-11-20' }, ModelWithDeclaredShapes)),
+          ).toEqual({ dateTimeStringForm: ['must match format "date-time"'] })
         })
 
         it('still casts a primitive as before, so query-string values pass', () => {

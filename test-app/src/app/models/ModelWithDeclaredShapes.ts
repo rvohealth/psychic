@@ -114,6 +114,18 @@ export default class ModelWithDeclaredShapes extends ApplicationModel {
   })
   public dateTimeEnumArrayVirtual: DateTime[] | undefined
 
+  @deco.Virtual({ type: 'string', format: 'clock-time', enum: ['09:00:00'] })
+  public timeEnumVirtual: ClockTime | undefined
+
+  @deco.Virtual({ type: 'string', format: 'clock-time-tz', enum: ['09:00:00Z'] })
+  public timetzEnumVirtual: ClockTimeTz | undefined
+
+  @deco.Virtual({ type: 'string', maxLength: 3 })
+  public maxLengthVirtual: string | undefined
+
+  @deco.Virtual({ type: 'integer', minimum: 1 })
+  public minimumVirtual: number | undefined
+
   @deco.Virtual('json')
   public jsonVirtual: object | undefined
 
