@@ -10,7 +10,7 @@ Thanks for helping out. This guide covers getting from a fresh clone to a pull r
 
 ## Prerequisites
 
-- **Node.js 26 or 24.** Psychic supports Node 24 and newer. Node 26 is the primary CI and release runtime. CI also runs on Node 24, and the unit specs run on Node 25 as well. Runtime code and published types must keep working on Node 24.
+- **Node.js 26 or 24.** Psychic supports Node 24 and newer. Node 26 is the primary CI and release runtime. CI also runs on Node 24. Runtime code and published types must keep working on Node 24.
 - **pnpm 12.14.0.** It is pinned in the `packageManager` field of `package.json`, with a hash. The easiest way to get it is corepack, which reads that pin.
   - **Node 24.12.0 or later:** run `corepack enable`.
   - **Node 24 releases older than 24.12.0** bundle corepack 0.34.4 or older. That corepack can't launch pnpm 12, so every `pnpm` command fails with `MODULE_NOT_FOUND` for `.../pnpm/12.14.0/bin/pnpm.cjs`. Run `npm i -g corepack@0.34.7` first (or anything newer), then `corepack enable`. Upgrading Node also fixes it.
@@ -77,7 +77,7 @@ pnpm psy db:migrate   # after pulling new migrations
 | Format                                     | `pnpm format`                                             | n/a                            |
 | Build the package                          | `pnpm build`                                              | Check build (Node 26, 24)      |
 | Type-check the package, specs and test app | `pnpm build:test-app`                                     | Check build (Node 26, 24)      |
-| Unit specs                                 | `pnpm uspec`                                              | Unit tests (Node 26, 24, 25)   |
+| Unit specs                                 | `pnpm uspec`                                              | Unit tests (Node 26, 24)       |
 | Feature specs                              | `pnpm fspec`                                              | Feature tests (Node 24)        |
 | Generated files are committed              | `pnpm psy sync`, then `git diff` must be empty            | Ensure no sync diffs (Node 26) |
 | Cooldown policy                            | see [Dependencies](#dependencies-and-supply-chain-policy) | every job, via `pnpm install`  |
@@ -97,6 +97,8 @@ pnpm uspec spec/unit/controller/              # one directory
 
 To run one example with `it.only`, temporarily add `allowOnly: true` to `spec/unit/vite.config.ts`. Don't commit that change.
 
+The unit spec files a worker runs share one process (`isolate: false`) and run in a new order every time. A spec file must therefore restore whatever it changes, such as `process.env`, globals, fake timers, process listeners and module state, before the next file runs. To repeat a failing order, pass the seed printed at the start of the run and use one worker, as CI does: `PSYCHIC_UNIT_MAX_WORKERS=1 pnpm uspec --sequence.seed=<seed>`. With more than one worker, the seed fixes the order in which files are queued but not which files share a process, so a failure that depends on an earlier file can disappear. A spec that needs `vi.mock`, `vi.doMock` or `vi.resetModules` is named `*.isolated.spec.ts`, which runs in a process of its own.
+
 ### Feature specs
 
 The feature specs drive the React app in `client/` with Puppeteer and Firefox. One-time setup:
@@ -108,7 +110,7 @@ pnpm puppeteer browsers install firefox
 
 The browser has to be installed by that explicit command, because dependency build scripts are blocked (see `allowBuilds` below).
 
-Then run `pnpm fspec`. It accepts a file or directory like `pnpm uspec`, and `it.only` needs `allowOnly: true` in `spec/features/vite.config.ts`. The global setup starts the client's Vite dev server on port 3000 (`pnpm client:fspec`), and the specs start the Psychic server on port 7778 (`DEV_SERVER_PORT`), so keep both ports free. Set `HEADLESS=0` to watch the browser, or `DEBUG=1` to see its output.
+Then run `pnpm fspec`. It accepts a file or directory like `pnpm uspec`, and `it.only` needs `allowOnly: true` in `spec/features/vite.config.ts`. The global setup starts the client's Vite dev server on port 3000 (`pnpm client:fspec`), and the specs start the Psychic server on port 7778 (`DEV_SERVER_PORT`), so keep both ports free. Like the unit specs, feature spec files share one process and run in a new order every time (repeat one with `--sequence.seed=<seed>`): the app and its server start once per run, and each file gets a page in a fresh browser context of one shared Firefox. Set `HEADLESS=0` to watch the browser, or `DEBUG=1` to see its output.
 
 ## Dependencies and supply-chain policy
 
@@ -124,6 +126,8 @@ Then run `pnpm fspec`. It accepts a file or directory like `pnpm uspec`, and `it
 - Branch from an up-to-date `main` and open a pull request against `main`. Pull requests are merged through the GitHub UI. Describe both the problem and the fix, and link an issue if there is one.
 - **Version and CHANGELOG.** A public-facing change needs both a `version` bump in `package.json` and a `CHANGELOG.md` entry, in the same PR. That covers features, bug fixes, behavior, API or CLI changes, generated output, and documentation-affecting framework changes. Write entries for people who use Psychic: what changed for them, and what to do about it.
 - **Public error exports.** Export an error only when a Psychic app developer needs to throw it, or should reasonably catch it as part of an expected workflow. Being useful for debugging or internals isn't enough. If an error stays exported only for backward compatibility, document it as such. [AGENTS.md](AGENTS.md) has the full rule.
+- **Invalid declarations fail at boot.** Refuse an invalid declaration in TypeScript where the types can express the rule, and with a runtime check at boot in the package that owns it, never first at sync, a request or a save. The error is not exported and names the class, the declaration and the fix. [AGENTS.md](AGENTS.md) has the full rule.
+- **Single values become arrays only in query strings.** Only `conformQueryArrayParamsToOpenapiShape` (array query parameters on endpoints that validate their query) and an explicit `castParam` or `Params.cast` with an array type turn a single value into an array. `Params.for` and every other mass-assignment path reject a bare value with a 400, because a request body can tell a single value from a one-element array. [AGENTS.md](AGENTS.md) has the full rule.
 - **Node 24 compatibility.** Don't use Node 25 or 26-only runtime APIs in `src/`.
 - **Run before pushing:** `pnpm lint`, `pnpm build`, `pnpm build:test-app` and `pnpm uspec`. Also run `pnpm fspec` if you touched anything the browser flow exercises. After changing migrations, routes, serializers or OpenAPI, run `pnpm psy sync` and commit the result.
 - [CODEOWNERS](CODEOWNERS) lists the maintainers who review PRs.

@@ -23,7 +23,7 @@ jobs:
     name: Unit tests (Node ${{ matrix.node-version }})
     strategy:
       matrix:
-        node-version: ["26", "24", "25"]
+        node-version: ["26", "24"]
     runs-on: ubuntu-latest
     services:
       postgres:

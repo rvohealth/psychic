@@ -34,13 +34,22 @@ describe('PsychicApp#init', () => {
       it('does not fail to initialize the psychic app', async () => {
         process.env.SKIP_TEST_ROUTE = '1'
 
-        // blow away the openapi cache, so that re-running
-        // initializePsychicApp will force the cache to be
-        // rebuilt.
-        _testOnlyClearOpenapiCache('default')
+        try {
+          // blow away the openapi cache, so that re-running
+          // initializePsychicApp will force the cache to be
+          // rebuilt.
+          _testOnlyClearOpenapiCache('default')
 
-        await initializePsychicApp()
-        process.env.SKIP_TEST_ROUTE = undefined
+          await initializePsychicApp()
+        } finally {
+          // assigning undefined would store the string 'undefined'
+          delete process.env.SKIP_TEST_ROUTE
+
+          // the cache was just built without the skipped route; clear it
+          // again so the next initializePsychicApp rebuilds it with every
+          // route, for the files that run after this one in the same process
+          _testOnlyClearOpenapiCache('default')
+        }
       })
     })
   })

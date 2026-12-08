@@ -4,9 +4,13 @@ export default function processDynamicallyDefinedControllers(
   ...controllerClasses: (typeof PsychicController)[]
 ) {
   PsychicController['globallyInitializingDecorators'] = true
-  controllerClasses.forEach(controllerClass => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
-    new controllerClass({} as any, { action: 'a' })
-  })
-  PsychicController['globallyInitializingDecorators'] = false
+  try {
+    controllerClasses.forEach(controllerClass => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
+      new controllerClass({} as any, { action: 'a' })
+    })
+  } finally {
+    // reset even when a constructor throws, so later spec files in the same process are unaffected
+    PsychicController['globallyInitializingDecorators'] = false
+  }
 }

@@ -22,7 +22,9 @@ describe('generateResource', () => {
   let prepareControllerSpy: MockInstance<typeof generateControllerModule.prepareController>
 
   beforeEach(() => {
-    const tmpRoutesFileRelativePath = path.join('spec', 'tmp', 'routes.ts')
+    // not spec/tmp/routes.ts: addResourceToRoutes.spec.ts writes that file, and
+    // unit spec files run in parallel workers
+    const tmpRoutesFileRelativePath = path.join('spec', 'tmp', 'resource-routes.ts')
     tmpRoutesFilepath = path.join(PsychicApp.getOrFail().apiRoot, tmpRoutesFileRelativePath)
     vi.spyOn(psychicPathModule, 'default').mockReturnValue(tmpRoutesFileRelativePath)
     vi.spyOn(DreamCLI, 'generateDream').mockResolvedValue(undefined)

@@ -18,3 +18,13 @@ beforeEach(async () => {
 
   await truncate(DreamApp)
 })
+
+// After every spec example, undo vi.stubGlobal, vi.stubEnv and fake timers, which no config option fully
+// undoes: unstubGlobals and unstubEnvs clear stubs only before the next example, so with isolate: false
+// the next spec file's imports and beforeAll would still see the last example's, and nothing turns fake
+// timers off. Stub, and turn on fake timers, in beforeEach or the example itself, not in beforeAll.
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})

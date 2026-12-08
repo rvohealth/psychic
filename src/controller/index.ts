@@ -1,6 +1,6 @@
 import { Dream, DreamApp } from '@rvoh/dream'
 import { GlobalNameNotSet } from '@rvoh/dream/errors'
-import { OpenapiSchemaBody } from '@rvoh/dream/openapi'
+import { OpenapiSchemaBody, openapiShorthandPrimitiveTypes } from '@rvoh/dream/openapi'
 import {
   DreamModelSerializerType,
   DreamParamSafeAttributes,
@@ -82,32 +82,14 @@ export type ControllerActionMetadata = Record<
 
 export type PsychicParamsPrimitive = string | number | boolean | null | undefined | PsychicParamsPrimitive[]
 
-export const PsychicParamsPrimitiveLiterals = [
-  'bigint',
-  'bigint[]',
-  'boolean',
-  'boolean[]',
-  'date',
-  'date[]',
-  'datetime',
-  'datetime[]',
-  'integer',
-  'integer[]',
-  'json',
-  'json[]',
-  'null',
-  'null[]',
-  'number',
-  'number[]',
-  'string',
-  'string[]',
-  'time',
-  'time[]',
-  'timetz',
-  'timetz[]',
-  'uuid',
-  'uuid[]',
-] as const
+/**
+ * The type names `castParam` and `Params.cast` accept: every Dream OpenAPI
+ * shorthand (`openapiShorthandPrimitiveTypes`), read from Dream so the two
+ * packages share one vocabulary, plus `'json[]'` and `'null[]'`, which only a
+ * cast names. `'date-time'` casts as `'datetime'` and `'decimal'` as
+ * `'number'`.
+ */
+export const PsychicParamsPrimitiveLiterals = [...openapiShorthandPrimitiveTypes, 'json[]', 'null[]'] as const
 export type PsychicParamsPrimitiveLiteral = (typeof PsychicParamsPrimitiveLiterals)[number]
 
 export interface PsychicParamsDictionary {
@@ -630,7 +612,7 @@ export default class PsychicController {
   >(this: PsychicController, dreamClass: T, allowed: AllowedArray, opts?: OptsType): ReturnPayload {
     const source = this.paramsSourceFor('extractParams', opts)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return Params.extract(source, dreamClass, allowed as any, opts as any)
+    return Params.extract(source, dreamClass, allowed as any, opts as any) as unknown as ReturnPayload
   }
 
   /**
