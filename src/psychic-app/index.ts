@@ -182,8 +182,11 @@ export default class PsychicApp {
   /**
    * Builds the openapi cache for the application.
    * This is done during PsychicApp.init, so that
-   * request validation can look to the route cache
-   * instead of having to build it from scratch.
+   * request validation can look to the openapi cache
+   * instead of having to build it from scratch, and so
+   * that an invalid declaration is refused at boot.
+   * Request bodies are not marked as required here,
+   * since the cache does not keep them (see cacheOpenapiDoc).
    */
   private buildOpenapiCache(): void {
     Object.keys(this.openapi).forEach(openapiName => {

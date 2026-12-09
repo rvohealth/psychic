@@ -68,8 +68,17 @@ export default class OpenapiAppRenderer {
     openapiName: string,
     {
       bypassMissingRoutes = false,
+      skipRequiredRequestBodies = false,
       enumCollector = undefined,
-    }: { bypassMissingRoutes?: boolean; enumCollector?: OpenapiEnumCollector | undefined } = {},
+    }: {
+      bypassMissingRoutes?: boolean
+      /**
+       * Leaves every request body without its `required: true` mark (see
+       * markRequiredRequestBodies). Only for a caller that discards `paths`.
+       */
+      skipRequiredRequestBodies?: boolean
+      enumCollector?: OpenapiEnumCollector | undefined
+    } = {},
   ): OpenapiSchema {
     const renderOpts: OpenapiRenderOpts = {
       casing: 'camel',
@@ -193,7 +202,7 @@ export default class OpenapiAppRenderer {
     const paths = finalOutput.paths ?? {}
     const schemas = components.schemas ?? {}
 
-    this.markRequiredRequestBodies(paths, components, payloadValidators)
+    if (!skipRequiredRequestBodies) this.markRequiredRequestBodies(paths, components, payloadValidators)
 
     finalOutput.paths = sortObjectByKey(paths)
     components.schemas = sortObjectByKey(schemas)
