@@ -15,11 +15,10 @@ export interface OpenapiShell {
 }
 
 /**
- * Raises an exception if readAndCacheOpenapiFile was not called
- * first, since this is a requisite to returning the scanned file.
+ * Throws unless cacheOpenapiDoc or ignoreOpenapiDoc was called first for openapiName.
  *
  * @param openapiName - the openapiName you wish to look up
- * @returns the cached openapi file, or undefined if it was not found
+ * @returns the cached components, or undefined if the document has none or is ignored
  */
 export function getCachedOpenapiDocOrFail(openapiName: string) {
   const val = _openapiData[openapiName]
@@ -29,29 +28,36 @@ export function getCachedOpenapiDocOrFail(openapiName: string) {
 }
 
 /**
- * Reads the openapi file corresponding to the openapiName,
- * and caches its contents, enabling them to be read back
+ * Renders the openapi document corresponding to the openapiName,
+ * and caches its components, enabling them to be read back
  * at a later time, such as during endpoint validation.
+ *
+ * The document is rendered with the renderer `psy sync` uses, so an
+ * invalid declaration is refused here, at boot. Only the pass that marks
+ * request bodies `required: true` is skipped: it compiles a validator for
+ * every request body, is not a declaration check, and changes only
+ * `paths`, which are not cached.
  *
  * This function is called during PsychicApp.init sequence automatically.
  *
- * @param openapiName - the openapiName you wish to look up
+ * @param openapiName - the name of the openapi document to render and cache
+ * @param routes - the application's routes
  */
 export function cacheOpenapiDoc(openapiName: string, routes: RouteConfig[]): void {
   if (_openapiData[openapiName]) return
 
-  const openapiDoc = OpenapiAppRenderer._toObject(routes, openapiName, { bypassMissingRoutes: true })
+  const openapiDoc = OpenapiAppRenderer._toObject(routes, openapiName, {
+    bypassMissingRoutes: true,
+    skipRequiredRequestBodies: true,
+  })
   _openapiData[openapiName] = openapiDoc?.components
     ? ({ components: openapiDoc.components } as OpenapiShell)
     : FILE_DOES_NOT_EXIST
 }
 
 /**
- * Reads the openapi file corresponding to the openapiName,
- * and caches its contents, enabling them to be read back
+ * Marks the document for openapiName as ignored, so that it reads back as undefined
  * at a later time, such as during endpoint validation.
- *
- * This function is called during PsychicApp.init sequence automatically.
  *
  * @param openapiName - the openapiName you wish to look up
  */

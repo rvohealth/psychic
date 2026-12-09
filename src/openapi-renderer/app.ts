@@ -68,8 +68,28 @@ export default class OpenapiAppRenderer {
     openapiName: string,
     {
       bypassMissingRoutes = false,
+      skipRequiredRequestBodies = false,
       enumCollector = undefined,
-    }: { bypassMissingRoutes?: boolean; enumCollector?: OpenapiEnumCollector | undefined } = {},
+    }: {
+      bypassMissingRoutes?: boolean
+      /**
+       * In an OpenAPI document, `required: true` on an endpoint's
+       * `requestBody` says that a request sent without a body is rejected.
+       * Psychic works that out for each endpoint by compiling the request
+       * body's validator and checking whether it rejects `{}` (see
+       * markRequiredRequestBodies), which is slow in an app with many request
+       * bodies.
+       *
+       * Pass `true` to skip that work. The returned document is then
+       * incomplete: no `requestBody` in its `paths` is marked
+       * `required: true`, even where a body is required. So pass it only when
+       * `paths` is thrown away, as PsychicApp.init does: it caches only
+       * `components`, which this option does not change. Never pass it for a
+       * document that is written to a file.
+       */
+      skipRequiredRequestBodies?: boolean
+      enumCollector?: OpenapiEnumCollector | undefined
+    } = {},
   ): OpenapiSchema {
     const renderOpts: OpenapiRenderOpts = {
       casing: 'camel',
@@ -193,7 +213,7 @@ export default class OpenapiAppRenderer {
     const paths = finalOutput.paths ?? {}
     const schemas = components.schemas ?? {}
 
-    this.markRequiredRequestBodies(paths, components, payloadValidators)
+    if (!skipRequiredRequestBodies) this.markRequiredRequestBodies(paths, components, payloadValidators)
 
     finalOutput.paths = sortObjectByKey(paths)
     components.schemas = sortObjectByKey(schemas)
