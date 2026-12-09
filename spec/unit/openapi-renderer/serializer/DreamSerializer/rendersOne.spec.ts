@@ -272,6 +272,28 @@ describe('DreamSerializer rendersOne', () => {
     })
   })
 
+  context('a Dream-typed getter that is not an association, without a serializer option', () => {
+    it('throws, naming the serializer, the model, the attribute and the remedy', () => {
+      const MySerializer = (data: Pet) => DreamSerializer(Pet, data).rendersOne('owner')
+      ;(MySerializer as any).globalName = 'PetWithOwnerSerializer'
+
+      const serializerOpenapiRenderer = new SerializerOpenapiRenderer(MySerializer)
+      expect(() => serializerOpenapiRenderer['renderedOpenapiAttributes']()).toThrow(
+        `
+PetWithOwnerSerializer calls \`rendersOne('owner')\`, but no association
+named \`owner\` is registered on the Pet model, so the serializer to render
+it with cannot be inferred.
+
+If \`owner\` is not an association, pass its serializer:
+
+\`\`\`
+.rendersOne('owner', { serializer: SomeSerializer })
+\`\`\`
+`,
+      )
+    })
+  })
+
   it('passes passthrough data', () => {
     interface PassthroughData {
       locale: 'en-US' | 'es-ES'

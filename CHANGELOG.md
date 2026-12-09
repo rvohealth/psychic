@@ -1,6 +1,7 @@
 ## 3.20.1
 
 - `PsychicApp.init` is faster in apps whose endpoints take request bodies. While rendering each OpenAPI document at boot, it compiled a validator for every request body to decide whether to mark the body `required: true`, then discarded the answer, since request validation reads only the document's components. It now skips that step. Boot still renders every document and runs every serializer and `@OpenAPI` declaration check, and `psy sync` still writes the `required: true` marks, so the OpenAPI documents are unchanged.
+- The error for a `DreamSerializer` `rendersOne` or `rendersMany` that names something other than a registered association of its model, such as a getter that returns a Dream model, without a `serializer` option now names the serializer, the model and the attribute, and says to pass `serializer`. Previously it was the `ObjectSerializer` error, which advised `dreamClass`, an option a `DreamSerializer` does not accept there. As before, it is thrown at boot and by `psy sync` when an OpenAPI document includes the serializer.
 
 ## 3.20.0
 

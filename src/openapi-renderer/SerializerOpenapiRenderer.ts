@@ -27,6 +27,7 @@ import {
 import { compact, snakeify, sort, sortBy, sortObjectByKey, uniq } from '@rvoh/dream/utils'
 import { inspect } from 'node:util'
 import AttemptedToDeriveDescendentSerializersFromNonSerializer from '../error/openapi/AttemptedToDeriveDescendentSerializersFromNonSerializer.js'
+import DreamSerializerRendersOneAndManyRequireAssociationOrSerializer from '../error/openapi/DreamSerializerRendersOneAndManyRequireAssociationOrSerializer.js'
 import ExpectedSerializerForRendersOneOrManyOption from '../error/openapi/ExpectedSerializerForRendersOneOrManyOption.js'
 import NonSerializerPassedToSerializerOpenapiRenderer from '../error/openapi/NonSerializerPassedToSerializerOpenapiRenderer.js'
 import NonSerializerSerializerOverrideProvided from '../error/openapi/NonSerializerSerializerOverrideProvided.js'
@@ -356,7 +357,12 @@ export default class SerializerOpenapiRenderer {
 
             try {
               const { associationOpts, serializers, referencedSerializersAndOpenapiSchemaBodyShorthand } =
-                associationOpenapi(attribute, DataTypeForOpenapi, alreadyExtractedDescendantSerializers)
+                associationOpenapi(
+                  this.globalName,
+                  attribute,
+                  DataTypeForOpenapi,
+                  alreadyExtractedDescendantSerializers,
+                )
               const optional = attribute.options.optional ?? associationOpts.optional
 
               newlyReferencedSerializers =
@@ -407,6 +413,7 @@ export default class SerializerOpenapiRenderer {
 
             try {
               const { referencedSerializersAndOpenapiSchemaBodyShorthand } = associationOpenapi(
+                this.globalName,
                 attribute,
                 DataTypeForOpenapi,
                 alreadyExtractedDescendantSerializers,
@@ -739,6 +746,7 @@ export default class SerializerOpenapiRenderer {
 }
 
 function associationOpenapi(
+  serializerName: string,
   attribute:
     | InternalAnyTypedSerializerRendersOne<any, string>
     | InternalAnyTypedSerializerRendersMany<any, string>,
@@ -749,7 +757,7 @@ function associationOpenapi(
   serializers: (DreamModelSerializerType | SimpleObjectSerializerType)[]
   referencedSerializersAndOpenapiSchemaBodyShorthand: ReferencedSerializersAndOpenapiSchemaBodyShorthand
 } {
-  const { optional, serializers } = associationSerializers(attribute, DataTypeForOpenapi)
+  const { optional, serializers } = associationSerializers(serializerName, attribute, DataTypeForOpenapi)
 
   if (serializers.length === 1) {
     const serializer = serializers[0]!
@@ -798,6 +806,7 @@ function associationOpenapi(
 // the serializers a rendersOne/rendersMany renders its association with, and
 // whether that association may be null
 function associationSerializers(
+  serializerName: string,
   attribute:
     | InternalAnyTypedSerializerRendersOne<any, string>
     | InternalAnyTypedSerializerRendersMany<any, string>,
@@ -832,15 +841,22 @@ function associationSerializers(
       attribute.options.dreamClass ?? attribute.options.viewModelClass
 
     if (associatedClass === undefined) {
-      let serializerCheck: DreamModelSerializerType | SimpleObjectSerializerType | undefined
-
+      // a model whose `serializers` getter throws renders an open object (see
+      // the rendersOne and rendersMany cases) rather than failing
       try {
-        serializerCheck = (DataTypeForOpenapi as ViewModelClass)?.prototype?.serializers
+        void (DataTypeForOpenapi as ViewModelClass)?.prototype?.serializers
       } catch {
         throw new CallingSerializersThrewError()
       }
 
-      if (serializerCheck) throw new ObjectSerializerRendersOneAndManyRequireClassType(attribute.name)
+      if ((DataTypeForOpenapi as typeof Dream)?.isDream)
+        throw new DreamSerializerRendersOneAndManyRequireAssociationOrSerializer(
+          serializerName,
+          DataTypeForOpenapi as typeof Dream,
+          attribute.type,
+          attribute.name,
+        )
+
       throw new ObjectSerializerRendersOneAndManyRequireClassType(attribute.name)
     }
 
