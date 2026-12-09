@@ -270,6 +270,8 @@ export default class Params {
   ): unknown {
     const declaredShape = DreamApp.system.modelDeclaredShape(dreamClass, columnName)?.shape
 
+    // @rvoh/dream 2.47.0 and later refuse a @deco.Virtual with no shape at
+    // boot, so this is reached only with an older Dream
     if (!declaredShape) throw new Error(`Unable to infer params cast type for virtual column: ${columnName}`)
 
     // cast from the declaration as Dream expands it, so a shorthand declared
