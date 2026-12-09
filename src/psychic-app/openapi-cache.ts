@@ -15,11 +15,10 @@ export interface OpenapiShell {
 }
 
 /**
- * Raises an exception if readAndCacheOpenapiFile was not called
- * first, since this is a requisite to returning the scanned file.
+ * Throws unless cacheOpenapiDoc or ignoreOpenapiDoc was called first for openapiName.
  *
  * @param openapiName - the openapiName you wish to look up
- * @returns the cached openapi file, or undefined if it was not found
+ * @returns the cached components, or undefined if the document has none or is ignored
  */
 export function getCachedOpenapiDocOrFail(openapiName: string) {
   const val = _openapiData[openapiName]
@@ -57,11 +56,8 @@ export function cacheOpenapiDoc(openapiName: string, routes: RouteConfig[]): voi
 }
 
 /**
- * Reads the openapi file corresponding to the openapiName,
- * and caches its contents, enabling them to be read back
+ * Marks the document for openapiName as ignored, so that it reads back as undefined
  * at a later time, such as during endpoint validation.
- *
- * This function is called during PsychicApp.init sequence automatically.
  *
  * @param openapiName - the openapiName you wish to look up
  */

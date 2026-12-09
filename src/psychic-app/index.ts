@@ -507,19 +507,17 @@ Try setting it to something valid, like:
   /**
    * @internal
    *
-   * When PsychicApp.init is called, a cache is built for each openapiName
-   * registered within your app config. For each openapiName, Psychic will
-   * read the openapi file (unless it has not been written yet) and cache the
-   * contents. It does this to enable the validation engine to read component
-   * schemas accross the entire document to perform individual endpoint validation.
+   * Reads back the OpenAPI components that PsychicApp.init rendered from the
+   * app's declarations and cached for this openapiName (see cacheOpenapiDoc).
+   * Request validation uses them to resolve component schemas. The rest of the
+   * document is not cached, and the written openapi file is never read.
    *
-   * This function is used to read back the cached contents. It should never fail,
-   * since even in the context where the openapi file is not present, as long
-   * as it was at least scanned, this function will never fail. If no openapi
-   * document was able to be scanned, it will simply return undefined.
+   * Throws MustCallPsychicAppInitFirst if nothing was cached for the name,
+   * either because init has not built the cache or because the name is not in
+   * the app's openapi config.
    *
    * @param openapiName - the openapiName you want to look up the openapi cache for
-   * @returns the scanned openapi document, or undefined if it could not be found.
+   * @returns the cached components, or undefined if the document has none or is ignored
    */
   public getOpenapiFileOrFail(openapiName: string) {
     return getCachedOpenapiDocOrFail(openapiName)
