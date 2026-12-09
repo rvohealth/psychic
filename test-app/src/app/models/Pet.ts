@@ -44,11 +44,6 @@ export default class Pet extends ApplicationModel {
   public user: User
   public userId: DreamColumn<Pet, 'userId'>
 
-  // a Dream-typed getter, not an association
-  public get owner(): User {
-    return this.user
-  }
-
   // this will fail if we mistakenly decide to double-serialize
   // something that has already been serialized.
   public customAttributeTest() {
