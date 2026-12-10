@@ -145,7 +145,8 @@ describe('importServices', () => {
       expect(() => getServicesOrFail()).toThrow('Must call loadServices')
       expect(getServicesOrBlank()).toEqual({})
       expect(unusedImport).not.toHaveBeenCalled()
-      expect(importCb).toHaveBeenCalledTimes(6)
+      // the first import failed, so the files after it were not imported
+      expect(importCb).toHaveBeenCalledTimes(1)
 
       const services = await importServices(servicesPath, importDefault)
       expect(Object.keys(services)).toHaveLength(6)

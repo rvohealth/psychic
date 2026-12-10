@@ -1,3 +1,10 @@
+## 3.20.2
+
+- Controllers, services and initializers are now imported one file at a time, which stops a spec run on Vitest from evaluating one of those files twice. `load('controllers', ...)`, `load('services', ...)` and `load('initializers', ...)` called the import callback for every file at once. Vitest's module runner evaluates a file a second time when the file is fetched for the first time by its absolute path, as the import callback fetches it, while a static import in another file is fetching it too. The app then held two copies of the class that file exports: Psychic registered one, and every file that imports the class statically received the other. The failures this caused were intermittent, and far more likely where Vitest starts with nothing cached, as on CI.
+  - The import callback is now called for a file only once the import of the previous file has settled. The files are imported in the same order as before, and the import callback needs no change.
+  - When the import of a file fails, the files after it are no longer imported. The load still rejects with the failure, which is now always that of the first failing file in import order.
+  - Models and serializers are imported by `@rvoh/dream`, which makes the same change in 2.50.2. An STI base model evaluated twice left its children without the associations it declares, and `PsychicApp.init` could then fail to build an OpenAPI document with `rendersOne and rendersMany options must include dreamClass, viewModelClass, or serializer`. Upgrade `@rvoh/dream` to 2.50.2 or newer to stop that failure.
+
 ## 3.20.1
 
 - `PsychicApp.init` is faster in apps whose endpoints take request bodies. While rendering each OpenAPI document at boot, it compiled a validator for every request body to decide whether to mark the body `required: true`, then discarded the answer, since request validation reads only the document's components. It now skips that step. Boot still renders every document and runs every serializer and `@OpenAPI` declaration check, and `psy sync` still writes the `required: true` marks, so the OpenAPI documents are unchanged.
