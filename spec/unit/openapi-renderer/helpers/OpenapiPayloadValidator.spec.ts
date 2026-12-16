@@ -1,3 +1,6 @@
+import OpenapiRequestValidationFailure from '../../../../src/error/openapi/OpenapiRequestValidationFailure.js'
+import OpenapiResponseValidationFailure from '../../../../src/error/openapi/OpenapResponseValidationFailure.js'
+import OpenapiValidationFailure from '../../../../src/error/openapi/OpenapiValidationFailure.js'
 import OpenapiEndpointRenderer from '../../../../src/openapi-renderer/endpoint.js'
 import OpenapiPayloadValidator from '../../../../src/openapi-renderer/helpers/OpenapiPayloadValidator.js'
 import { _testOnlyClearValidatorCache } from '../../../../src/openapi-renderer/helpers/validator-cache.js'
@@ -261,6 +264,168 @@ describe('OpenapiPayloadValidator', () => {
       const schemaWithComponents = validator.getResponseSchemaWithComponents(404)
 
       expect(schemaWithComponents).toBeUndefined()
+    })
+  })
+
+  describe('the error thrown when validation fails', () => {
+    function failureFrom(validate: () => void): OpenapiValidationFailure {
+      try {
+        validate()
+      } catch (err) {
+        if (err instanceof OpenapiValidationFailure) return err
+        throw err
+      }
+      throw new Error('expected validation to fail')
+    }
+
+    it('names the request body, the controller and action, and the document, and lists the error by path', () => {
+      const renderer = new OpenapiEndpointRenderer(User, UsersController, 'update', {
+        validate: { all: true },
+        requestBody: {
+          type: 'object',
+          properties: {
+            numericParam: 'number',
+          },
+        },
+      })
+      const failure = failureFrom(() =>
+        new OpenapiPayloadValidator('default', renderer).validateOpenapiRequestBody({
+          numericParam: 'submitted-secret',
+        }),
+      )
+
+      expect(failure).toBeInstanceOf(OpenapiRequestValidationFailure)
+      expect(failure.name).toEqual('OpenapiRequestValidationFailure')
+      expect(failure.message).toEqual(
+        `The request body sent to UsersController#update does not match its schema in the "default" OpenAPI document:
+  /numericParam must be number`,
+      )
+      expect(String(failure)).toContain('OpenapiRequestValidationFailure: The request body sent to')
+      expect(failure.target).toEqual('requestBody')
+      expect(failure.errors).toEqual([
+        expect.objectContaining({ instancePath: '/numericParam', keyword: 'type' }),
+      ])
+    })
+
+    it('names the query', () => {
+      const renderer = new OpenapiEndpointRenderer(User, UsersController, 'show', {
+        validate: { all: true },
+        query: {
+          numericParam: {
+            required: false,
+            schema: 'number',
+          },
+        },
+      })
+      const failure = failureFrom(() =>
+        new OpenapiPayloadValidator('mobile', renderer).validateOpenapiQuery({
+          numericParam: 'submitted-secret',
+        }),
+      )
+
+      expect(failure).toBeInstanceOf(OpenapiRequestValidationFailure)
+      expect(failure.message).toEqual(
+        `The query sent to UsersController#show does not match its schema in the "mobile" OpenAPI document:
+  /numericParam must be number`,
+      )
+    })
+
+    it('names the headers', () => {
+      const renderer = new OpenapiEndpointRenderer(User, UsersController, 'show', {
+        validate: { all: true },
+        headers: {
+          chalupas: {
+            required: true,
+            schema: {
+              type: 'string',
+              enum: ['delicious'],
+            },
+          },
+        },
+      })
+      const failure = failureFrom(() =>
+        new OpenapiPayloadValidator('default', renderer).validateOpenapiHeaders({
+          chalupas: 'submitted-secret',
+        }),
+      )
+
+      expect(failure).toBeInstanceOf(OpenapiRequestValidationFailure)
+      expect(failure.message).toEqual(
+        `The headers sent to UsersController#show does not match its schema in the "default" OpenAPI document:
+  /chalupas must be equal to one of the allowed values`,
+      )
+    })
+
+    it('names the response body, and reports an error at the root as (root)', () => {
+      const renderer = new OpenapiEndpointRenderer(User, UsersController, 'show', {
+        validate: { all: true },
+        responses: {
+          200: {
+            type: 'number',
+          },
+        },
+      })
+      const failure = failureFrom(() =>
+        new OpenapiPayloadValidator('default', renderer).validateOpenapiResponseBody('submitted-secret', 200),
+      )
+
+      expect(failure).toBeInstanceOf(OpenapiResponseValidationFailure)
+      expect(failure.name).toEqual('OpenapiResponseValidationFailure')
+      expect(failure.message).toEqual(
+        `The response body sent by UsersController#show does not match its schema in the "default" OpenAPI document:
+  (root) must be number`,
+      )
+    })
+
+    it('lists only the first 5 errors, counts the rest, and never includes the values that failed', () => {
+      const renderer = new OpenapiEndpointRenderer(User, UsersController, 'update', {
+        validate: { all: true, ajvOptions: { allErrors: true } },
+        requestBody: {
+          type: 'object',
+          properties: {
+            numbers: 'integer[]',
+          },
+        },
+      })
+      const numbers = Array.from({ length: 8 }, (_, index) => `submitted-secret-${index}`)
+      const failure = failureFrom(() =>
+        new OpenapiPayloadValidator('default', renderer).validateOpenapiRequestBody({ numbers }),
+      )
+
+      expect(failure.errors).toHaveLength(8)
+      expect(failure.message).toEqual(
+        `The request body sent to UsersController#update does not match its schema in the "default" OpenAPI document:
+  /numbers/0 must be integer
+  /numbers/1 must be integer
+  /numbers/2 must be integer
+  /numbers/3 must be integer
+  /numbers/4 must be integer
+  and 3 more`,
+      )
+      expect(failure.message).not.toContain('submitted-secret')
+    })
+
+    it('escapes control characters in, and truncates, a path built from keys the client sent', () => {
+      const renderer = new OpenapiEndpointRenderer(User, UsersController, 'update', {
+        validate: { all: true, ajvOptions: { allErrors: true } },
+        requestBody: {
+          type: 'object',
+          additionalProperties: 'integer',
+        },
+      })
+      const longKey = 'k'.repeat(500)
+      const failure = failureFrom(() =>
+        new OpenapiPayloadValidator('default', renderer).validateOpenapiRequestBody({
+          'forged\nline\u2028key': 'submitted-secret',
+          [longKey]: 'submitted-secret',
+        }),
+      )
+
+      const [, firstError, secondError] = failure.message.split('\n')
+      expect(failure.message.split('\n')).toHaveLength(3)
+      expect(firstError).toEqual('  /forged\\u000aline\\u2028key must be integer')
+      expect(secondError).toEqual(`  /${'k'.repeat(119)}… must be integer`)
+      expect(failure.message).not.toContain('submitted-secret')
     })
   })
 })
