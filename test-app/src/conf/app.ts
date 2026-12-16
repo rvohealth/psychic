@@ -293,6 +293,15 @@ export default async (psy: PsychicApp) => {
       case '/middleware-error-503-with-serializer':
         throw new HttpStatusServiceUnavailable(MiddlewareConflictSerializer())
 
+      // a nested serializer whose render throws, which the boundary answers
+      // as a server error
+      case '/middleware-error-409-with-failing-serializer':
+        throw new HttpStatusConflict({ existing: MiddlewareFailingSerializer() })
+
+      // plain data holding a model, which the boundary refuses to send
+      case '/middleware-error-409-with-model':
+        throw new HttpStatusConflict({ existing: [User.new({ email: 'middleware@conflict' })] })
+
       default:
         await next()
     }
@@ -400,3 +409,14 @@ const MiddlewareConflictSerializer = () =>
   ObjectSerializer({ conflictReason: 'taken', unexposed: 'secret' }).attribute('conflictReason', {
     openapi: 'string',
   })
+
+// used by spec/unit/server/error-boundary.spec.ts: a render failure inside the
+// boundary is answered as a server error
+const MiddlewareFailingSerializer = () =>
+  ObjectSerializer({}).customAttribute(
+    'conflictReason',
+    () => {
+      throw new Error('middleware serializer render failed')
+    },
+    { openapi: 'string' },
+  )
