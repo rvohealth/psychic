@@ -346,11 +346,12 @@ export default class OpenapiPayloadValidator {
    * @internal
    *
    * validates a provided data against the provided openapiSchema.
-   * If validation fails, OpenapiValidationFailure will be raised,
-   * which is automatically handled by psychic and turned into a 400
-   * with the respective errors attached.
+   * If validation fails, an OpenapiRequestValidationFailure (which
+   * psychic answers with a 400) or, for the response body, an
+   * OpenapiResponseValidationFailure (a 500) is raised. Either way,
+   * the response body is empty: the errors are never sent.
    *
-   * @param headers - the request headers
+   * @param data - the data to validate
    */
   private validateOrFail(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -373,7 +374,11 @@ export default class OpenapiPayloadValidator {
     if (!isValid) {
       const errorClass =
         target === 'responseBody' ? OpenapiResponseValidationFailure : OpenapiRequestValidationFailure
-      throw new errorClass(formatAjvErrors(validator.errors || []), target)
+      throw new errorClass(formatAjvErrors(validator.errors || []), target, {
+        controllerClass: this.openapiEndpointRenderer['controllerClass'],
+        action: this.openapiEndpointRenderer['action'],
+        openapiName: this.openapiName,
+      })
     }
   }
 
@@ -435,10 +440,9 @@ export default class OpenapiPayloadValidator {
   /**
    * @internal
    *
-   * validates a provided data against the provided openapiSchema.
-   * If validation fails, OpenapiValidationFailure will be raised,
-   * which is automatically handled by psychic and turned into a 400
-   * with the respective errors attached.
+   * Builds the AJV options for the provided target from the
+   * openapi config for this openapiName and the endpoint's own
+   * `validate.ajvOptions`, which take precedence.
    */
   private getAjvOptions(target: OpenapiValidateTarget): ValidateOpenapiSchemaOptions {
     const rendererOpts = this.openapiEndpointRenderer['validate']?.['ajvOptions']

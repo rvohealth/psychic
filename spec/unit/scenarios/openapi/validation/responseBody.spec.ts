@@ -84,6 +84,29 @@ describe('openapi validation', () => {
         })
       })
 
+      context('with a response body property of the wrong type', () => {
+        it('logs an error naming the endpoint, the document and the failing path, never the response value', async () => {
+          const logWithLevelSpy = vi.spyOn(PsychicApp, 'logWithLevel')
+
+          const res = await request.get('/responseBodyObjectOpenapiTest', 500, {
+            query: {
+              requiredInt: 123,
+              optionalInt: 'submitted-secret',
+            },
+          })
+          expect(res.text).toEqual('')
+
+          const errorLogs = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+          expect(errorLogs).toHaveLength(1)
+          const loggedError = errorLogs[0]![1] as string
+          expect(loggedError).toContain(
+            `OpenapiResponseValidationFailure: The response body sent by OpenapiValidationTestsController#responseBodyObjectOpenapiTest does not match its schema in the "default" OpenAPI document:
+  /optionalInt must be integer`,
+          )
+          expect(loggedError).not.toContain('submitted-secret')
+        })
+      })
+
       context('with missing non-required fields', () => {
         it('permits the request', async () => {
           await request.get('/responseBodyObjectOpenapiTest', 200, {

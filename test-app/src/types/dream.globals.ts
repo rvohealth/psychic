@@ -136,5 +136,6 @@ export const globalTypeConfig = {
     'UserWithRecentPostSerializer',
     'ViewModels/MyViewModelSerializer',
     'ViewModels/MyViewModelSummarySerializer',
+    'ViewModels/UserHolderSerializer',
   ],
 } as const

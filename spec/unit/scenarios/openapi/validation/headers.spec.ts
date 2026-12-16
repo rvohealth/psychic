@@ -1,5 +1,6 @@
 import { specRequest as request } from '@rvoh/psychic-spec-helpers'
 import OpenapiEndpointRenderer from '../../../../../src/openapi-renderer/endpoint.js'
+import OpenapiPayloadValidator from '../../../../../src/openapi-renderer/helpers/OpenapiPayloadValidator.js'
 import { PsychicApp, PsychicServer } from '../../../../../src/package-exports/index.js'
 
 describe('openapi validation', () => {
@@ -43,6 +44,26 @@ describe('openapi validation', () => {
             },
           })
           expect(res.body).toEqual({})
+        })
+
+        it('throws an error naming the endpoint, the document and each failing path, never the submitted values', async () => {
+          const validateSpy = vi.spyOn(OpenapiPayloadValidator.prototype, 'validateOpenapiHeaders')
+
+          const res = await request.get('/headersOpenapiTest', 400, {
+            headers: {
+              myDate: 'submitted-secret',
+              myOptionalInt: 'submitted-secret',
+            },
+          })
+          expect(res.body).toEqual({})
+
+          const thrown = validateSpy.mock.results.find(result => result.type === 'throw')?.value as Error
+          expect(thrown.name).toEqual('OpenapiRequestValidationFailure')
+          expect(thrown.message).toEqual(
+            `The headers sent to OpenapiValidationTestsController#headersOpenapiTest does not match its schema in the "default" OpenAPI document:
+  /myDate must match format "date"
+  /myOptionalInt must be integer`,
+          )
         })
       })
 

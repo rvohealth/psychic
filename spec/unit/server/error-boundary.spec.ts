@@ -2,7 +2,9 @@ import { specRequest as request } from '@rvoh/psychic-spec-helpers'
 import Koa from 'koa'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
+import { MockInstance } from 'vitest'
 import { PsychicServer } from '../../../src/package-exports/index.js'
+import PsychicApp from '../../../src/psychic-app/index.js'
 import errorBoundaryMiddleware from '../../../src/server/helpers/errorBoundaryMiddleware.js'
 import withLoopbackAgent from '../helpers/withLoopbackAgent.js'
 
@@ -71,6 +73,46 @@ describe('PsychicServer error boundary', () => {
     it('renders an array of serializers passed as HttpError data', async () => {
       const res = await request.get('/middleware-error-409-with-serializer-array', 409)
       expect(res.body).toEqual([{ conflictReason: 'taken' }])
+    })
+  })
+
+  context('an HttpError thrown from middleware whose data holds a model', () => {
+    let logWithLevelSpy: MockInstance
+
+    beforeEach(() => {
+      logWithLevelSpy = vi.spyOn(PsychicApp, 'logWithLevel')
+    })
+
+    it('responds 500 with an empty body and calls server:error hooks, logging the path and the model', async () => {
+      const res = await request.get('/middleware-error-409-with-model', 500)
+      expect(res.body).toEqual({})
+      expect(res.text).not.toContain('middleware@conflict')
+      expect(serverErrorHookCallCount()).toEqual(1)
+
+      const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]![1]).toContain('UnrenderedModelInResponse')
+      expect(errors[0]![1]).toContain('path: existing[0]')
+      expect(errors[0]![1]).toContain('value: User (a Dream model)')
+      expect(errors[0]![1]).not.toContain('controller:')
+    })
+  })
+
+  context('an HttpError thrown from middleware whose serializer data fails to render', () => {
+    let logWithLevelSpy: MockInstance
+
+    beforeEach(() => {
+      logWithLevelSpy = vi.spyOn(PsychicApp, 'logWithLevel')
+    })
+
+    it('responds 500 with an empty body and calls server:error hooks, logging the render error', async () => {
+      const res = await request.get('/middleware-error-409-with-failing-serializer', 500)
+      expect(res.text).toEqual('')
+      expect(serverErrorHookCallCount()).toEqual(1)
+
+      const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]![1]).toContain('middleware serializer render failed')
     })
   })
 

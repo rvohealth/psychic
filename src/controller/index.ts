@@ -15,6 +15,7 @@ import { debuglog } from 'node:util'
 import { ControllerHook } from '../controller/hooks.js'
 import ParamValidationError from '../error/controller/ParamValidationError.js'
 import RespondWithDataOnNoContentEndpoint from '../error/controller/RespondWithDataOnNoContentEndpoint.js'
+import UnrenderedModelInResponse from '../error/controller/UnrenderedModelInResponse.js'
 import HttpStatusBadGateway from '../error/http/BadGateway.js'
 import HttpStatusBadRequest from '../error/http/BadRequest.js'
 import HttpStatusConflict from '../error/http/Conflict.js'
@@ -755,12 +756,13 @@ export default class PsychicController {
     return this.session.clearCookie(PsychicApp.getOrFail().sessionCookieName)
   }
 
-  private singleObjectJson<T>(data: T, opts: RenderOptions): T | SerializerResult | null {
+  private singleObjectJson<T>(data: T, opts: RenderOptions, path: string = ''): T | SerializerResult | null {
     if (!data) return data
     const psychicControllerClass: typeof PsychicController = this.constructor as typeof PsychicController
 
     // if we already have a serializer, let's just render it
-    if (dataIsSerializerBuilder(data)) return this.renderSerializerBuilders(data) as SerializerResult | null
+    if (dataIsSerializerBuilder(data))
+      return this.renderSerializerBuilders(data, path) as SerializerResult | null
 
     const openapiDef = (this.constructor as typeof PsychicController)?.openapi?.[this.action]
 
@@ -773,21 +775,29 @@ export default class PsychicController {
     const passthrough = this.defaultSerializerPassthrough
 
     if (data instanceof Dream || (data as unknown as ViewModel).serializers) {
+      let rendered: SerializerResult | null
+
       if (!opts.serializerKey && DreamApp.system.isDreamSerializer(openapiDef?.dreamsOrSerializers)) {
         const serializer = openapiDef!.dreamsOrSerializers as DreamModelSerializerType
-        return serializer(data, passthrough).render(passthrough, this.renderOpts)
+        rendered = serializer(data, passthrough).render(passthrough, this.renderOpts)
+      } else {
+        rendered = renderDreamOrVewModel(
+          data as unknown as Dream | ViewModel,
+          opts.serializerKey ||
+            psychicControllerClass['controllerActionMetadata'][this.action]?.['serializerKey'] ||
+            'default',
+          passthrough,
+          this.renderOpts,
+        )
       }
 
-      return renderDreamOrVewModel(
-        data as unknown as Dream | ViewModel,
-        opts.serializerKey ||
-          psychicControllerClass['controllerActionMetadata'][this.action]?.['serializerKey'] ||
-          'default',
-        passthrough,
-        this.renderOpts,
-      )
+      // the serializer's output is walked as plain data is, so a model it
+      // holds (e.g. one a customAttribute returns) is refused, not sent
+      return this.renderSerializerBuilders(rendered, path) as SerializerResult | null
     } else {
-      return data
+      // plain data: serializer builders inside it are rendered, and a model
+      // or view model inside it is refused
+      return this.renderSerializerBuilders(data, path) as T
     }
   }
 
@@ -830,7 +840,7 @@ export default class PsychicController {
 
     if (Array.isArray(data)) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-      return data.map(d => this.singleObjectJson(d, opts))
+      return data.map((d, index) => this.singleObjectJson(d, opts, `[${index}]`))
       //
     } else if (
       (this.currentOpenapiRenderer?.['paginate'] ||
@@ -838,9 +848,14 @@ export default class PsychicController {
         this.currentOpenapiRenderer?.['scrollPaginate']) &&
       Array.isArray(paginatedResults)
     ) {
+      // the envelope's keys other than `results` are plain data, walked as
+      // any other plain data is; `results` holds the records to render
+      const envelope = this.renderSerializerBuilders({ ...data, results: [] }) as object
       return {
-        ...data,
-        results: paginatedResults.map(result => this.singleObjectJson(result, opts)),
+        ...envelope,
+        results: paginatedResults.map((result, index) =>
+          this.singleObjectJson(result, opts, `results[${index}]`),
+        ),
       }
       //
     } else {
@@ -851,20 +866,46 @@ export default class PsychicController {
   /**
    * @internal
    *
-   * Renders a serializer builder, or an array of them, with the controller's
-   * serializer passthrough and render options. Anything else is returned as is.
+   * Renders every serializer builder in the data (the data itself, or one
+   * nested inside plain objects and arrays) with the controller's serializer
+   * passthrough and render options. Throws `UnrenderedModelInResponse`, so
+   * the response is answered as a server error instead of being sent, when
+   * the data is a Dream model or view model, or holds one: nested inside
+   * plain objects and arrays, in a serializer builder's rendered output, or
+   * held by another class instance that has no `toJSON` function (which
+   * JSON-encoding sends as its own enumerable keys). Anything else is
+   * returned as is.
+   *
+   * @param path - where the data sits in the response body, for the error
    */
-  private renderSerializerBuilders(data: unknown) {
-    return renderSerializerBuilders(data, this.defaultSerializerPassthrough, this.renderOpts)
+  private renderSerializerBuilders(data: unknown, path: string = '') {
+    const { data: rendered, unrendered } = renderSerializerBuilders(
+      data,
+      this.defaultSerializerPassthrough,
+      this.renderOpts,
+      path,
+    )
+    if (unrendered) {
+      const controllerClass = this.constructor as typeof PsychicController
+      throw new UnrenderedModelInResponse({
+        unrendered,
+        controllerClass,
+        action: this.action,
+        declaredSerializerNames: declaredSerializerNames(controllerClass.openapi?.[this.action]),
+      })
+    }
+    return rendered
   }
 
   /**
    * @internal
    *
    * Sends the data attached to a rescued HttpError (e.g. `this.conflict(MySerializer(obj))`)
-   * as JSON. Serializer builders, and arrays of them, are rendered the same way success
-   * responses render them (with the controller's serializer passthrough and render options).
-   * Anything else is sent as is, JSON-encoded, including a string, `0`, `false` and `''`.
+   * as JSON. Serializer builders, the data itself or nested inside plain objects and arrays,
+   * are rendered the same way success responses render them (with the controller's serializer
+   * passthrough and render options). Data that is, or holds, a Dream model or view model is
+   * not sent: `UnrenderedModelInResponse` is thrown, and the request is answered as a server
+   * error. Anything else is sent as is, JSON-encoded, including a string, `0`, `false` and `''`.
    * On an endpoint with `fastJsonStringify`, an object or array (a rendered serializer
    * included) is serialized through the response schema the endpoint documents for the
    * status, when it documents one; a string, number or boolean is JSON-encoded without that
@@ -1843,6 +1884,29 @@ export default class PsychicController {
       }
     }
   }
+}
+
+/**
+ * @internal
+ *
+ * The names of the serializers an endpoint's `@OpenAPI` decorator names as
+ * its first argument (one, or each in an array), for an error message. A
+ * model or view model class named there is not a serializer and is left out.
+ */
+function declaredSerializerNames(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  openapiEndpointRenderer: OpenapiEndpointRenderer<any, any> | undefined,
+): string[] {
+  const declared: unknown = openapiEndpointRenderer?.dreamsOrSerializers
+  if (!declared) return []
+
+  return (Array.isArray(declared) ? declared : [declared])
+    .filter(candidate => DreamApp.system.isDreamSerializer(candidate))
+    .map(serializer => {
+      // Dream sets a serializer's globalName when the app loads its serializers
+      const { globalName, name } = serializer as { globalName?: string; name: string }
+      return globalName ?? name
+    })
 }
 
 // Since Dream explicitly types the return type of
