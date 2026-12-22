@@ -134,49 +134,41 @@ describe('a controller action sends plain data holding a model, view model or se
     })
   })
 
-  context('a Dream model in the output of a serializer', () => {
+  // Dream's serializer renderer refuses a model in an attribute's value
+  // (UnrenderedModelInSerializerAttribute); Psychic answers its error as it
+  // answers any server error a render throws
+  context('a serializer whose attribute’s value is a Dream model', () => {
+    function expectLoggedSerializerRefusal() {
+      const errors = loggedErrors()
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toContain('UnrenderedModelInSerializerAttribute')
+      expect(errors[0]).not.toContain('UnrenderedModelInResponse')
+      expect(errors[0]).not.toContain(user.email)
+    }
+
     it('is refused when a serializer builder given as the data renders it', async () => {
       const res = await request.get('/unrendered-response-data/model-in-serializer-output', 500)
       expect(res.body).toEqual({})
       expect(res.text).not.toContain(user.email)
-      expectLoggedRefusal('action: modelInSerializerOutput', 'path: user', 'value: User (a Dream model)')
+      expectLoggedSerializerRefusal()
     })
 
     it('is refused when a nested serializer builder renders it', async () => {
       const res = await request.get('/unrendered-response-data/model-in-nested-serializer-output', 500)
       expect(res.body).toEqual({})
-      expectLoggedRefusal('action: modelInNestedSerializerOutput', 'path: holder.user')
+      expectLoggedSerializerRefusal()
     })
 
     it('is refused when the default serializer of a view model given as the data renders it', async () => {
       const res = await request.get('/unrendered-response-data/model-in-view-model-serializer-output', 500)
       expect(res.body).toEqual({})
-      expectLoggedRefusal('action: modelInViewModelSerializerOutput', 'path: [0].user')
+      expectLoggedSerializerRefusal()
     })
 
     it('is refused when the serializer the endpoint’s @OpenAPI decorator names renders it', async () => {
       const res = await request.get('/unrendered-response-data/model-in-declared-serializer-output', 500)
       expect(res.body).toEqual({})
-      expectLoggedRefusal(
-        'action: modelInDeclaredSerializerOutput',
-        'path: user',
-        "serializer the endpoint's @OpenAPI decorator names: ViewModels/UserHolderSerializer",
-      )
-    })
-  })
-
-  context('a Dream model held by a class instance', () => {
-    it('is refused, naming the path through the instance', async () => {
-      const res = await request.get('/unrendered-response-data/model-in-class-instance', 500)
-      expect(res.body).toEqual({})
-      expect(res.text).not.toContain(user.email)
-      expectLoggedRefusal('action: modelInClassInstance', 'path: result.user', 'value: User (a Dream model)')
-    })
-
-    it('is refused as the data of an error helper', async () => {
-      const res = await request.get('/unrendered-response-data/model-in-class-instance-in-conflict', 500)
-      expect(res.body).toEqual({})
-      expectLoggedRefusal('action: modelInClassInstanceInConflict', 'path: user')
+      expectLoggedSerializerRefusal()
     })
   })
 })

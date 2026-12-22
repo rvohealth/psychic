@@ -1,6 +1,6 @@
 import { inspect } from 'node:util'
 import UnrenderedModelInResponse from '../../../../src/error/controller/UnrenderedModelInResponse.js'
-import renderSerializerBuilders from '../../../../src/helpers/renderSerializerBuilders.js'
+import { DreamApp } from '@rvoh/dream'
 import User from '../../../../test-app/src/app/models/User.js'
 
 describe('UnrenderedModelInResponse', () => {
@@ -12,7 +12,7 @@ describe('UnrenderedModelInResponse', () => {
 
   context('a path built from keys the response data was given', () => {
     function refusalFor(key: string) {
-      const { unrendered } = renderSerializerBuilders({ byName: { [key]: user } })
+      const { unrendered } = DreamApp.system.renderSerializerBuilders({ byName: { [key]: user } })
       if (!unrendered) throw new Error('expected the model to be refused')
       return new UnrenderedModelInResponse({ unrendered })
     }
@@ -61,7 +61,7 @@ describe('UnrenderedModelInResponse', () => {
   })
 
   it('leaves a short, plain path as it is', () => {
-    const { unrendered } = renderSerializerBuilders({ results: [{ user }] })
+    const { unrendered } = DreamApp.system.renderSerializerBuilders({ results: [{ user }] })
     if (!unrendered) throw new Error('expected the model to be refused')
     const error = new UnrenderedModelInResponse({ unrendered })
 

@@ -50,7 +50,6 @@ import HttpStatusUnsupportedMediaType from '../error/http/UnsupportedMediaType.j
 import EnvInternal from '../helpers/EnvInternal.js'
 import { KoaHttpError, setKoaHttpErrorHeaders } from '../helpers/error/errorIsDeliberateHttpError.js'
 import isSafeRedirectTarget from '../helpers/isSafeRedirectTarget.js'
-import renderSerializerBuilders, { dataIsSerializerBuilder } from '../helpers/renderSerializerBuilders.js'
 import toJson from '../helpers/toJson.js'
 import OpenapiEndpointRenderer from '../openapi-renderer/endpoint.js'
 import OpenapiPayloadValidator from '../openapi-renderer/helpers/OpenapiPayloadValidator.js'
@@ -760,10 +759,6 @@ export default class PsychicController {
     if (!data) return data
     const psychicControllerClass: typeof PsychicController = this.constructor as typeof PsychicController
 
-    // if we already have a serializer, let's just render it
-    if (dataIsSerializerBuilder(data))
-      return this.renderSerializerBuilders(data, path) as SerializerResult | null
-
     const openapiDef = (this.constructor as typeof PsychicController)?.openapi?.[this.action]
 
     // passthrough data must be passed both into the serializer and render
@@ -775,29 +770,24 @@ export default class PsychicController {
     const passthrough = this.defaultSerializerPassthrough
 
     if (data instanceof Dream || (data as unknown as ViewModel).serializers) {
-      let rendered: SerializerResult | null
-
       if (!opts.serializerKey && DreamApp.system.isDreamSerializer(openapiDef?.dreamsOrSerializers)) {
         const serializer = openapiDef!.dreamsOrSerializers as DreamModelSerializerType
-        rendered = serializer(data, passthrough).render(passthrough, this.renderOpts)
-      } else {
-        rendered = renderDreamOrVewModel(
-          data as unknown as Dream | ViewModel,
-          opts.serializerKey ||
-            psychicControllerClass['controllerActionMetadata'][this.action]?.['serializerKey'] ||
-            'default',
-          passthrough,
-          this.renderOpts,
-        )
+        return serializer(data, passthrough).render(passthrough, this.renderOpts)
       }
 
-      // the serializer's output is walked as plain data is, so a model it
-      // holds (e.g. one a customAttribute returns) is refused, not sent
-      return this.renderSerializerBuilders(rendered, path) as SerializerResult | null
+      return renderDreamOrVewModel(
+        data as unknown as Dream | ViewModel,
+        opts.serializerKey ||
+          psychicControllerClass['controllerActionMetadata'][this.action]?.['serializerKey'] ||
+          'default',
+        passthrough,
+        this.renderOpts,
+      )
     } else {
-      // plain data: serializer builders inside it are rendered, and a model
-      // or view model inside it is refused
-      return this.renderSerializerBuilders(data, path) as T
+      // a serializer builder, or plain data: builders, the data itself or
+      // inside plain objects and arrays, are rendered, and a model or view
+      // model inside plain objects and arrays is refused
+      return this.renderSerializerBuilders(data, path) as T | SerializerResult | null
     }
   }
 
@@ -848,7 +838,7 @@ export default class PsychicController {
         this.currentOpenapiRenderer?.['scrollPaginate']) &&
       Array.isArray(paginatedResults)
     ) {
-      // the envelope's keys other than `results` are plain data, walked as
+      // the envelope's keys other than `results` are plain data, handled as
       // any other plain data is; `results` holds the records to render
       const envelope = this.renderSerializerBuilders({ ...data, results: [] }) as object
       return {
@@ -868,18 +858,19 @@ export default class PsychicController {
    *
    * Renders every serializer builder in the data (the data itself, or one
    * nested inside plain objects and arrays) with the controller's serializer
-   * passthrough and render options. Throws `UnrenderedModelInResponse`, so
-   * the response is answered as a server error instead of being sent, when
-   * the data is a Dream model or view model, or holds one: nested inside
-   * plain objects and arrays, in a serializer builder's rendered output, or
-   * held by another class instance that has no `toJSON` function (which
-   * JSON-encoding sends as its own enumerable keys). Anything else is
-   * returned as is.
+   * passthrough and render options, through Dream's
+   * `renderSerializerBuilders`. Throws `UnrenderedModelInResponse`, so the
+   * response is answered as a server error instead of being sent, when the
+   * data is a Dream model or view model, or holds one nested inside plain
+   * objects and arrays. A builder's rendered output is not searched: Dream's
+   * serializer renderer refuses a model in an attribute's value itself. What
+   * a class instance other than a model or view model holds is not looked
+   * at. Anything else is returned as is.
    *
    * @param path - where the data sits in the response body, for the error
    */
   private renderSerializerBuilders(data: unknown, path: string = '') {
-    const { data: rendered, unrendered } = renderSerializerBuilders(
+    const { data: rendered, unrendered } = DreamApp.system.renderSerializerBuilders(
       data,
       this.defaultSerializerPassthrough,
       this.renderOpts,
@@ -903,9 +894,9 @@ export default class PsychicController {
    * Sends the data attached to a rescued HttpError (e.g. `this.conflict(MySerializer(obj))`)
    * as JSON. Serializer builders, the data itself or nested inside plain objects and arrays,
    * are rendered the same way success responses render them (with the controller's serializer
-   * passthrough and render options). Data that is, or holds, a Dream model or view model is
-   * not sent: `UnrenderedModelInResponse` is thrown, and the request is answered as a server
-   * error. Anything else is sent as is, JSON-encoded, including a string, `0`, `false` and `''`.
+   * passthrough and render options). Data that is a Dream model or view model, or holds one
+   * nested inside plain objects and arrays, is not sent: `UnrenderedModelInResponse` is
+   * thrown, and the request is answered as a server error. Anything else is sent as is, JSON-encoded, including a string, `0`, `false` and `''`.
    * On an endpoint with `fastJsonStringify`, an object or array (a rendered serializer
    * included) is serialized through the response schema the endpoint documents for the
    * status, when it documents one; a string, number or boolean is JSON-encoded without that

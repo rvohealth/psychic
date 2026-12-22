@@ -1,3 +1,4 @@
+import { DreamApp } from '@rvoh/dream'
 import Koa from 'koa'
 import * as util from 'node:util'
 import UnrenderedModelInResponse from '../../error/controller/UnrenderedModelInResponse.js'
@@ -13,7 +14,6 @@ import errorIsFromBodyParser, {
 import errorIsRethrownHookError from '../../helpers/error/errorIsRethrownHookError.js'
 import errorKoaCanHandle from '../../helpers/error/errorKoaCanHandle.js'
 import httpErrorHasBody from '../../helpers/error/httpErrorHasBody.js'
-import renderSerializerBuilders from '../../helpers/renderSerializerBuilders.js'
 import toJson from '../../helpers/toJson.js'
 import PsychicApp from '../../psychic-app/index.js'
 
@@ -180,9 +180,10 @@ function statusFromError(err: unknown): number | null {
  * `HttpError`'s data as JSON, as a controller action sends it, so a string
  * is JSON-encoded, never sent as text or HTML, and `0`, `false` and `''` are
  * sent too; serializer builders, the data itself or nested inside plain
- * objects and arrays, are rendered, without serializer passthrough, since
- * there is no controller here. When the data is, or holds, a Dream model or
- * view model, nothing is sent: an `UnrenderedModelInResponse` is returned
+ * objects and arrays, are rendered by Dream's `renderSerializerBuilders`,
+ * without serializer passthrough, since there is no controller here. When
+ * the data is a Dream model or view model, or holds one nested inside plain
+ * objects and arrays, nothing is sent: an `UnrenderedModelInResponse` is returned
  * (not thrown, since the boundary is already handling an error), for the
  * boundary to answer as a server error. The body is empty (`''`) for an
  * `HttpError` without data (`undefined` or `null`, see `httpErrorHasBody`)
@@ -192,7 +193,7 @@ function statusFromError(err: unknown): number | null {
 function handledErrorBody(err: Error): string | UnrenderedModelInResponse {
   if (!(err instanceof HttpError && httpErrorHasBody(err))) return ''
 
-  const { data, unrendered } = renderSerializerBuilders(err.data)
+  const { data, unrendered } = DreamApp.system.renderSerializerBuilders(err.data)
   if (unrendered) return new UnrenderedModelInResponse({ unrendered })
   return toJson(data)
 }

@@ -1,7 +1,12 @@
-import { Dream } from '@rvoh/dream'
+import { Dream, DreamApp } from '@rvoh/dream'
 import type PsychicController from '../../controller/index.js'
 import escapeAndTruncate from '../../helpers/escapeAndTruncate.js'
-import { UnrenderedResponseValue } from '../../helpers/renderSerializerBuilders.js'
+
+// the model or view model, and its path, that Dream's
+// renderSerializerBuilders found in the data a response was given
+type UnrenderedResponseValue = NonNullable<
+  ReturnType<typeof DreamApp.system.renderSerializerBuilders>['unrendered']
+>
 
 // a path names keys in the response data, which may be submitted or stored
 // strings
@@ -10,10 +15,11 @@ const MAX_PATH_LENGTH = 120
 /**
  * @internal
  *
- * Thrown when the data a response is given holds a Dream model or view
- * model that was not rendered by a serializer, e.g. `this.ok({ user })`.
- * The response is not sent: it is answered as a server error, a 500 with an
- * empty body. Thrown by every controller helper that sends data (success
+ * Thrown when the data a response is given is, or holds nested inside plain
+ * objects and arrays, a Dream model or view model that was not rendered by a
+ * serializer, e.g. `this.ok({ user })`, as Dream's `renderSerializerBuilders`
+ * finds it. The response is not sent: it is answered as a server error, a
+ * 500 with an empty body. Thrown by every controller helper that sends data (success
  * helpers, `respond()`, `nonAuthoritativeInformation()`, the error helpers
  * and a paginated envelope's keys other than `results`); built, not thrown,
  * by the error boundary for an `HttpError` thrown from middleware, which has

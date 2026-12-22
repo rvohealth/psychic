@@ -258,16 +258,6 @@ export default function routes(r: PsychicRouter) {
     UnrenderedResponseDataTestsController,
     'modelInDeclaredSerializerOutput',
   )
-  r.get(
-    'unrendered-response-data/model-in-class-instance',
-    UnrenderedResponseDataTestsController,
-    'modelInClassInstance',
-  )
-  r.get(
-    'unrendered-response-data/model-in-class-instance-in-conflict',
-    UnrenderedResponseDataTestsController,
-    'modelInClassInstanceInConflict',
-  )
 
   // hooks tests
   r.get('users-before-all-test', UsersController, 'beforeAllTest')

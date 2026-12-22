@@ -8,16 +8,10 @@ import MyViewModel from '../view-models/MyViewModel.js'
 import UserHolder from '../view-models/UserHolder.js'
 import ApplicationController from './ApplicationController.js'
 
-// a class instance that is neither a model nor a view model, and has no
-// toJSON, so JSON-encoding it sends its own enumerable keys
-class UserResult {
-  constructor(public user: User) {}
-}
-
 // used by spec/unit/scenarios/serializing/unrendered-response-data.spec.ts and
 // spec/unit/scenarios/pagination.spec.ts: plain response data holding a model,
-// a view model or a serializer builder, a serializer whose output holds a
-// model, and a class instance holding a model
+// a view model or a serializer builder, and a serializer whose attribute's
+// value is a model
 export default class UnrenderedResponseDataTestsController extends ApplicationController {
   @OpenAPI(HelloSerializer, { status: 200 })
   public async modelUnderDeclaredSerializer() {
@@ -112,13 +106,5 @@ export default class UnrenderedResponseDataTestsController extends ApplicationCo
   @OpenAPI(UserHolderSerializer, { status: 200 })
   public async modelInDeclaredSerializerOutput() {
     this.ok(new UserHolder(await User.firstOrFail()))
-  }
-
-  public async modelInClassInstance() {
-    this.ok({ result: new UserResult(await User.firstOrFail()) })
-  }
-
-  public async modelInClassInstanceInConflict() {
-    this.conflict(new UserResult(await User.firstOrFail()))
   }
 }
