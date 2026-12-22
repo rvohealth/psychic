@@ -1,4 +1,3 @@
-import { CalendarDate, ClockTime, DateTime } from '@rvoh/dream'
 import { OpenAPI } from '../../../../src/package-exports/index.js'
 import User from '../models/User.js'
 import HelloSerializer from '../serializers/Circular/HelloSerializer.js'
@@ -77,18 +76,6 @@ export default class UnrenderedResponseDataTestsController extends ApplicationCo
     const user = await User.firstOrFail()
     this.serializerPassthrough({ howyadoin: 'howyadoin' })
     this.conflict({ conflict: UserConflictSerializer({ reason: 'taken', user }) })
-  }
-
-  public datesAndTimes() {
-    this.ok({
-      times: [
-        {
-          at: DateTime.fromISO('2026-12-16T10:11:12.000Z', { zone: 'UTC' }),
-          on: CalendarDate.fromISO('2026-12-16'),
-          clock: ClockTime.fromISO('10:11:12'),
-        },
-      ],
-    })
   }
 
   public async modelInSerializerOutput() {

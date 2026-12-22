@@ -1,6 +1,6 @@
 import { Dream, DreamApp } from '@rvoh/dream'
 import type PsychicController from '../../controller/index.js'
-import escapeAndTruncate from '../../helpers/escapeAndTruncate.js'
+import { truncate } from '../../helpers/escapeAndTruncate.js'
 
 // the model or view model, and its path, that Dream's
 // renderSerializerBuilders found in the data a response was given
@@ -9,7 +9,8 @@ type UnrenderedResponseValue = NonNullable<
 >
 
 // a path names keys in the response data, which may be submitted or stored
-// strings
+// strings. Dream escapes the controls, separators and bidirectional controls
+// in the path; it does not bound its length, which Psychic does
 const MAX_PATH_LENGTH = 120
 
 /**
@@ -48,7 +49,7 @@ export default class UnrenderedModelInResponse extends Error {
     declaredSerializerNames?: string[]
   }) {
     super()
-    this.path = escapeAndTruncate(unrendered.path, MAX_PATH_LENGTH)
+    this.path = truncate(unrendered.path, MAX_PATH_LENGTH)
     this.kind = unrendered.value instanceof Dream ? 'a Dream model' : 'a view model'
     this.className = unrendered.value.constructor?.name || 'anonymous'
     this.controllerName = controllerClass?.name

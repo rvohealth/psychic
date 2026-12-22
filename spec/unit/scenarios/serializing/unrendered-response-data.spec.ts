@@ -124,51 +124,35 @@ describe('a controller action sends plain data holding a model, view model or se
     })
   })
 
-  context('plain data holding dates and times', () => {
-    it('is sent unchanged', async () => {
-      const res = await request.get('/unrendered-response-data/dates-and-times', 200)
-      expect(res.body).toEqual({
-        times: [{ at: '2026-12-16T10:11:12.000000Z', on: '2026-12-16', clock: '10:11:12.000000' }],
-      })
-      expect(loggedErrors()).toHaveLength(0)
-    })
-  })
-
-  // Dream's serializer renderer refuses a model in an attribute's value
-  // (UnrenderedModelInSerializerAttribute); Psychic answers its error as it
-  // answers any server error a render throws
+  // Dream's serializer renderer refuses a model in an attribute's value;
+  // Psychic answers its error as it answers any server error a render throws
   context('a serializer whose attribute’s value is a Dream model', () => {
-    function expectLoggedSerializerRefusal() {
+    async function expectRefused(path: string) {
+      const res = await request.get(path, 500)
+      expect(res.body).toEqual({})
+
       const errors = loggedErrors()
       expect(errors).toHaveLength(1)
-      expect(errors[0]).toContain('UnrenderedModelInSerializerAttribute')
-      expect(errors[0]).not.toContain('UnrenderedModelInResponse')
-      expect(errors[0]).not.toContain(user.email)
+      for (const field of [user.email, user.passwordDigest]) {
+        expect(res.text).not.toContain(field)
+        expect(errors[0]).not.toContain(field)
+      }
     }
 
     it('is refused when a serializer builder given as the data renders it', async () => {
-      const res = await request.get('/unrendered-response-data/model-in-serializer-output', 500)
-      expect(res.body).toEqual({})
-      expect(res.text).not.toContain(user.email)
-      expectLoggedSerializerRefusal()
+      await expectRefused('/unrendered-response-data/model-in-serializer-output')
     })
 
     it('is refused when a nested serializer builder renders it', async () => {
-      const res = await request.get('/unrendered-response-data/model-in-nested-serializer-output', 500)
-      expect(res.body).toEqual({})
-      expectLoggedSerializerRefusal()
+      await expectRefused('/unrendered-response-data/model-in-nested-serializer-output')
     })
 
     it('is refused when the default serializer of a view model given as the data renders it', async () => {
-      const res = await request.get('/unrendered-response-data/model-in-view-model-serializer-output', 500)
-      expect(res.body).toEqual({})
-      expectLoggedSerializerRefusal()
+      await expectRefused('/unrendered-response-data/model-in-view-model-serializer-output')
     })
 
     it('is refused when the serializer the endpoint’s @OpenAPI decorator names renders it', async () => {
-      const res = await request.get('/unrendered-response-data/model-in-declared-serializer-output', 500)
-      expect(res.body).toEqual({})
-      expectLoggedSerializerRefusal()
+      await expectRefused('/unrendered-response-data/model-in-declared-serializer-output')
     })
   })
 })

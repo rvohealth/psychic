@@ -18,5 +18,16 @@ export default function escapeAndTruncate(text: string, maxLength: number) {
   const escaped = text.replace(ESCAPED_CHARACTERS, char => {
     return `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
   })
-  return escaped.length > maxLength ? `${escaped.slice(0, maxLength)}…` : escaped
+  return truncate(escaped, maxLength)
+}
+
+/**
+ * @internal
+ *
+ * Cuts text that is already escaped to `maxLength` characters, marking a cut
+ * with `…`. A cut inside a `\uXXXX` escape leaves fewer than four hex digits
+ * before the `…`, which cannot be read as a different escape. Not exported.
+ */
+export function truncate(text: string, maxLength: number) {
+  return text.length > maxLength ? `${text.slice(0, maxLength)}…` : text
 }

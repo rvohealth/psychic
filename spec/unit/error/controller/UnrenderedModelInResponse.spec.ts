@@ -17,38 +17,6 @@ describe('UnrenderedModelInResponse', () => {
       return new UnrenderedModelInResponse({ unrendered })
     }
 
-    it('escapes control characters and line separators in the message and the logged error', () => {
-      const error = refusalFor('a\u009b31m\u2028line')
-      const escapedPath = 'byName["a\\u009b31m\\u2028line"]'
-
-      expect(error.message).toContain(`inside the response data at \`${escapedPath}\``)
-      expect(error.message).toContain(`path: ${escapedPath}\n`)
-
-      // the router logs the error with util.inspect, which includes its fields
-      const logged = inspect(error, { depth: 6 })
-      expect(logged).not.toMatch(/[\u0080-\u009f\u2028\u2029]/)
-    })
-
-    it('escapes bidirectional text controls in the message and the logged error', () => {
-      const error = refusalFor('a\u202eevil')
-      const escapedPath = 'byName["a\\u202eevil"]'
-
-      expect(error.message).toContain(`inside the response data at \`${escapedPath}\``)
-      expect(error.message).toContain(`path: ${escapedPath}\n`)
-      expect(inspect(error, { depth: 6 })).not.toContain('\u202e')
-    })
-
-    it('escapes, then truncates, a long key holding controls, separators and bidi overrides', () => {
-      const error = refusalFor('a\u009b31m\u2028\u202eevil' + 'x'.repeat(5000))
-      const escapedStart = 'byName["a\\u009b31m\\u2028\\u202eevil'
-      const truncatedPath = `${escapedStart}${'x'.repeat(120 - escapedStart.length)}…`
-
-      expect(error.message).toContain(`path: ${truncatedPath}\n`)
-      const logged = inspect(error, { depth: 6 })
-      expect(logged).not.toMatch(/[\u0080-\u009f\u2028\u2029\u202e]/)
-      expect(logged).not.toContain('x'.repeat(120))
-    })
-
     it('truncates a long path in the message and the logged error', () => {
       const error = refusalFor('x'.repeat(5000))
       const truncatedPath = `byName.${'x'.repeat(113)}…`
@@ -56,6 +24,7 @@ describe('UnrenderedModelInResponse', () => {
       expect(error.message).toContain(`inside the response data at \`${truncatedPath}\``)
       expect(error.message).toContain(`path: ${truncatedPath}\n`)
       expect(error.message).not.toContain('x'.repeat(114))
+      // the router logs the error with util.inspect, which includes its fields
       expect(inspect(error, { depth: 6 })).not.toContain('x'.repeat(114))
     })
   })

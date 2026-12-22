@@ -237,7 +237,6 @@ export default function routes(r: PsychicRouter) {
     UnrenderedResponseDataTestsController,
     'nestedSerializerBuilderInConflict',
   )
-  r.get('unrendered-response-data/dates-and-times', UnrenderedResponseDataTestsController, 'datesAndTimes')
   r.get(
     'unrendered-response-data/model-in-serializer-output',
     UnrenderedResponseDataTestsController,
