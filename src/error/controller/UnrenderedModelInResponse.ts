@@ -1,17 +1,14 @@
-import { Dream, DreamApp } from '@rvoh/dream'
+import { DreamApp } from '@rvoh/dream'
 import type PsychicController from '../../controller/index.js'
-import { truncate } from '../../helpers/escapeAndTruncate.js'
 
-// the model or view model, and its path, that Dream's
-// renderSerializerBuilders found in the data a response was given
+// the model or view model that Dream's renderSerializerBuilders found in the
+// data a response was given, described as Dream describes it: its path
+// (escaped and bounded in length by Dream), its kind and its class name (by
+// Dream's one rule, e.g. without esbuild's leading `_`), so this error and
+// Dream's own name the value in the same words
 type UnrenderedResponseValue = NonNullable<
   ReturnType<typeof DreamApp.system.renderSerializerBuilders>['unrendered']
 >
-
-// a path names keys in the response data, which may be submitted or stored
-// strings. Dream escapes the controls, separators and bidirectional controls
-// in the path; it does not bound its length, which Psychic does
-const MAX_PATH_LENGTH = 120
 
 /**
  * @internal
@@ -31,7 +28,7 @@ export default class UnrenderedModelInResponse extends Error {
   // only names are kept, never the value itself: the error is logged, and
   // the value's own fields are what must not be sent or logged
   private path: string
-  private kind: 'a Dream model' | 'a view model'
+  private kind: UnrenderedResponseValue['kind']
   private className: string
   private controllerName: string | undefined
   private action: string | undefined
@@ -55,9 +52,9 @@ export default class UnrenderedModelInResponse extends Error {
     cause?: unknown
   }) {
     super(undefined, cause === undefined ? undefined : { cause })
-    this.path = truncate(unrendered.path, MAX_PATH_LENGTH)
-    this.kind = unrendered.value instanceof Dream ? 'a Dream model' : 'a view model'
-    this.className = unrendered.value.constructor?.name || 'anonymous'
+    this.path = unrendered.path
+    this.kind = unrendered.kind
+    this.className = unrendered.className
     this.controllerName = controllerClass?.name
     this.action = action
     this.declaredSerializerNames = declaredSerializerNames

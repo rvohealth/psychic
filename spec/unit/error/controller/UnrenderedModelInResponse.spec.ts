@@ -1,8 +1,11 @@
-import { inspect } from 'node:util'
-import UnrenderedModelInResponse from '../../../../src/error/controller/UnrenderedModelInResponse.js'
 import { DreamApp } from '@rvoh/dream'
+import UnrenderedModelInResponse from '../../../../src/error/controller/UnrenderedModelInResponse.js'
 import User from '../../../../test-app/src/app/models/User.js'
+import UserHolder from '../../../../test-app/src/app/view-models/UserHolder.js'
 
+// Dream's renderSerializerBuilders describes the value it finds (its path,
+// kind and class name) and specifies how; these examples cover what Psychic
+// does with that description
 describe('UnrenderedModelInResponse', () => {
   let user: User
 
@@ -10,31 +13,19 @@ describe('UnrenderedModelInResponse', () => {
     user = await User.create({ email: 'unrendered@error', password: 'howyadoin', name: 'fredo' })
   })
 
-  context('a path built from keys the response data was given', () => {
-    function refusalFor(key: string) {
-      const { unrendered } = DreamApp.system.renderSerializerBuilders({ byName: { [key]: user } })
-      if (!unrendered) throw new Error('expected the model to be refused')
-      return new UnrenderedModelInResponse({ unrendered })
-    }
+  it('names a class whose name esbuild gave a leading `_` as Dream names it, without the `_`', () => {
+    // the class name esbuild gives some classes in a built app; vitest's own
+    // transform gives no test-app class one
+    class _HeldUser extends UserHolder {}
 
-    it('truncates a long path in the message and the logged error', () => {
-      const error = refusalFor('x'.repeat(5000))
-      const truncatedPath = `byName.${'x'.repeat(113)}…`
-
-      expect(error.message).toContain(`inside the response data at \`${truncatedPath}\``)
-      expect(error.message).toContain(`path: ${truncatedPath}\n`)
-      expect(error.message).not.toContain('x'.repeat(114))
-      // the router logs the error with util.inspect, which includes its fields
-      expect(inspect(error, { depth: 6 })).not.toContain('x'.repeat(114))
-    })
-  })
-
-  it('leaves a short, plain path as it is', () => {
-    const { unrendered } = DreamApp.system.renderSerializerBuilders({ results: [{ user }] })
-    if (!unrendered) throw new Error('expected the model to be refused')
+    const { unrendered } = DreamApp.system.renderSerializerBuilders({ holder: new _HeldUser(user) })
+    if (!unrendered) throw new Error('expected the view model to be refused')
     const error = new UnrenderedModelInResponse({ unrendered })
 
-    expect(error.message).toContain('inside the response data at `results[0].user`')
-    expect(error.message).toContain('path: results[0].user\n')
+    expect(error.message).toContain(
+      'A response was given a view model, HeldUser, inside the response data at `holder`',
+    )
+    expect(error.message).toContain('value: HeldUser (a view model)\n')
+    expect(error.message).not.toContain('_HeldUser')
   })
 })
