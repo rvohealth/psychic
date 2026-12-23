@@ -116,6 +116,10 @@ describe('a controller action sends plain data holding a model, view model or se
       })
     })
 
+    // The 409 body is the data the action passes to an error helper,
+    // `this.conflict({ conflict: UserConflictSerializer({ reason: 'taken', user }) })`.
+    // Nothing here is a serializer error: the example checks that a serializer
+    // builder nested in an error helper's data is rendered, not sent raw.
     it('is rendered in the data of an error helper', async () => {
       const res = await request.get('/unrendered-response-data/nested-serializer-builder-in-conflict', 409)
       expect(res.body).toEqual({
