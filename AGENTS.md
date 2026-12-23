@@ -49,6 +49,45 @@ Compatibility-only residue (an error kept exported only for backward
 compatibility, not because new code should throw or catch it) must be
 documented as such, not treated as proof it still belongs in the public API.
 
+## Dream Owns What Is About Dream
+
+Psychic is the HTTP layer over Dream. Behavior about Dream's own concepts is
+built in Dream, and Psychic calls Dream for it. Those concepts are models and
+their attributes, associations, scopes, validations and encryption,
+serializers and what they render, serializer builders, view models, and
+OpenAPI shapes derived from Dream declarations. Psychic builds only what is
+about HTTP: routing, controllers, request params and their casting, response
+statuses and sending, sessions and cookies, and the OpenAPI documents that
+describe endpoints.
+
+Before adding code to Psychic, apply two tests:
+
+- **Would another framework on Dream need it too?** If this code would still
+  be needed with Psychic replaced by a different web framework (or by a
+  worker, a websocket broadcaster or a console script that sends Dream data),
+  it belongs in Dream.
+- **Does it check a value Dream produced?** If the code inspects something
+  Dream returned, such as rendered serializer output, to catch what Dream
+  could have refused where it produced it, the check belongs at the producer,
+  in Dream.
+
+When the work needs Dream, make the change in Dream first, with Dream's own
+version bump and changelog. Once that version is released, bump
+`@rvoh/dream` in Psychic and call the new code. A helper only sibling packages
+need goes on `DreamApp.system`, under Dream's package-surface rule. Never work
+around a Dream gap in Psychic, never copy Dream's logic or types into
+Psychic, and never read Dream's private statics (`dreamClass['virtualAttributes']`
+and the like).
+
+The reason: code about Dream's concepts built in Psychic runs only for HTTP
+responses, so every other Dream consumer goes without it. It also runs after
+the fact on data Dream already produced, often walking a whole payload to find
+what Dream could have refused in one place. And it is a second owner beside
+the one Dream already has, so the two drift apart. For example, Dream's
+serializer renderer passed a model returned by a `customAttribute` straight
+through, and a Psychic change walked every rendered response to catch it. That
+check belongs in Dream's renderer, where the value is produced.
+
 ## Invalid Declarations: Refused by Types and at Boot
 
 Refuse an invalid declaration (a route, a controller's `@OpenAPI` options, the

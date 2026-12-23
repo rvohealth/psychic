@@ -17,6 +17,8 @@ import { throwServerErrorScenario } from '../app/controllers/ServerErrorsControl
 import importDefault from '../app/helpers/importDefault.js'
 import srcPath from '../app/helpers/srcPath.js'
 import User from '../app/models/User.js'
+import UserHolderSerializer from '../app/serializers/ViewModels/UserHolderSerializer.js'
+import UserHolder from '../app/view-models/UserHolder.js'
 import AppEnv from './AppEnv.js'
 import inflections from './inflections.js'
 import routesCb from './routes.js'
@@ -293,6 +295,42 @@ export default async (psy: PsychicApp) => {
       case '/middleware-error-503-with-serializer':
         throw new HttpStatusServiceUnavailable(MiddlewareConflictSerializer())
 
+      // a nested serializer whose render throws, which the boundary answers
+      // as a server error
+      case '/middleware-error-409-with-failing-serializer':
+        throw new HttpStatusConflict({ existing: MiddlewareFailingSerializer() })
+
+      // a serializer whose render throws an error that already has a cause,
+      // which the boundary keeps
+      case '/middleware-error-409-with-failing-serializer-with-cause':
+        throw new HttpStatusConflict(
+          MiddlewareFailingSerializer(
+            () => new Error('middleware serializer render failed', { cause: 'its own cause' }),
+          ),
+        )
+
+      // a serializer whose render throws a frozen error, which cannot be
+      // given a cause
+      case '/middleware-error-409-with-failing-serializer-frozen':
+        throw new HttpStatusConflict(
+          MiddlewareFailingSerializer(() => Object.freeze(new Error('middleware serializer render failed'))),
+        )
+
+      // plain data holding a model, which the boundary refuses to send
+      case '/middleware-error-409-with-model':
+        throw new HttpStatusConflict({ existing: [User.new({ email: 'middleware@conflict' })] })
+
+      // plain data holding a model with a password digest, which the boundary
+      // refuses to send, and whose fields it must not log
+      case '/middleware-error-409-with-model-with-password-digest':
+        throw new HttpStatusConflict({ existing: [middlewareUser()] })
+
+      // a serializer whose attribute's value is a model with a password
+      // digest: Dream refuses to render it, and the boundary must not log the
+      // model's fields
+      case '/middleware-error-409-with-model-in-serializer-output':
+        throw new HttpStatusConflict(UserHolderSerializer(new UserHolder(middlewareUser())))
+
       default:
         await next()
     }
@@ -400,3 +438,21 @@ const MiddlewareConflictSerializer = () =>
   ObjectSerializer({ conflictReason: 'taken', unexposed: 'secret' }).attribute('conflictReason', {
     openapi: 'string',
   })
+
+// used by spec/unit/server/error-boundary.spec.ts: a model whose fields must
+// never be logged or reach server:error hooks
+const middlewareUser = () =>
+  User.new({ email: 'middleware@password-digest', passwordDigest: 'middleware-password-digest' })
+
+// used by spec/unit/server/error-boundary.spec.ts: a render failure inside the
+// boundary is answered as a server error
+const MiddlewareFailingSerializer = (
+  renderError: () => Error = () => new Error('middleware serializer render failed'),
+) =>
+  ObjectSerializer({}).customAttribute(
+    'conflictReason',
+    () => {
+      throw renderError()
+    },
+    { openapi: 'string' },
+  )

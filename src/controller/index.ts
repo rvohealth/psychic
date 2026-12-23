@@ -15,6 +15,7 @@ import { debuglog } from 'node:util'
 import { ControllerHook } from '../controller/hooks.js'
 import ParamValidationError from '../error/controller/ParamValidationError.js'
 import RespondWithDataOnNoContentEndpoint from '../error/controller/RespondWithDataOnNoContentEndpoint.js'
+import UnrenderedModelInResponse from '../error/controller/UnrenderedModelInResponse.js'
 import HttpStatusBadGateway from '../error/http/BadGateway.js'
 import HttpStatusBadRequest from '../error/http/BadRequest.js'
 import HttpStatusConflict from '../error/http/Conflict.js'
@@ -25,6 +26,7 @@ import HttpStatusForbidden from '../error/http/Forbidden.js'
 import HttpStatusGatewayTimeout from '../error/http/GatewayTimeout.js'
 import HttpStatusGone from '../error/http/Gone.js'
 import HttpStatusImATeapot from '../error/http/ImATeapot.js'
+import HttpError from '../error/http/index.js'
 import HttpStatusInsufficientStorage from '../error/http/InsufficientStorage.js'
 import HttpStatusInternalServerError from '../error/http/InternalServerError.js'
 import HttpStatusLocked from '../error/http/Locked.js'
@@ -48,8 +50,8 @@ import HttpStatusUnprocessableContent from '../error/http/UnprocessableContent.j
 import HttpStatusUnsupportedMediaType from '../error/http/UnsupportedMediaType.js'
 import EnvInternal from '../helpers/EnvInternal.js'
 import { KoaHttpError, setKoaHttpErrorHeaders } from '../helpers/error/errorIsDeliberateHttpError.js'
+import { attachHttpErrorWithoutDataAsCause } from '../helpers/error/httpErrorWithoutData.js'
 import isSafeRedirectTarget from '../helpers/isSafeRedirectTarget.js'
-import renderSerializerBuilders, { dataIsSerializerBuilder } from '../helpers/renderSerializerBuilders.js'
 import toJson from '../helpers/toJson.js'
 import OpenapiEndpointRenderer from '../openapi-renderer/endpoint.js'
 import OpenapiPayloadValidator from '../openapi-renderer/helpers/OpenapiPayloadValidator.js'
@@ -755,12 +757,9 @@ export default class PsychicController {
     return this.session.clearCookie(PsychicApp.getOrFail().sessionCookieName)
   }
 
-  private singleObjectJson<T>(data: T, opts: RenderOptions): T | SerializerResult | null {
+  private singleObjectJson<T>(data: T, opts: RenderOptions, path: string = ''): T | SerializerResult | null {
     if (!data) return data
     const psychicControllerClass: typeof PsychicController = this.constructor as typeof PsychicController
-
-    // if we already have a serializer, let's just render it
-    if (dataIsSerializerBuilder(data)) return this.renderSerializerBuilders(data) as SerializerResult | null
 
     const openapiDef = (this.constructor as typeof PsychicController)?.openapi?.[this.action]
 
@@ -787,7 +786,10 @@ export default class PsychicController {
         this.renderOpts,
       )
     } else {
-      return data
+      // a serializer builder, or plain data: builders, the data itself or
+      // inside plain objects and arrays, are rendered, and a model or view
+      // model inside plain objects and arrays is refused
+      return this.renderSerializerBuilders(data, path) as T | SerializerResult | null
     }
   }
 
@@ -830,7 +832,7 @@ export default class PsychicController {
 
     if (Array.isArray(data)) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-      return data.map(d => this.singleObjectJson(d, opts))
+      return data.map((d, index) => this.singleObjectJson(d, opts, `[${index}]`))
       //
     } else if (
       (this.currentOpenapiRenderer?.['paginate'] ||
@@ -838,9 +840,14 @@ export default class PsychicController {
         this.currentOpenapiRenderer?.['scrollPaginate']) &&
       Array.isArray(paginatedResults)
     ) {
+      // the envelope's keys other than `results` are plain data, handled as
+      // any other plain data is; `results` holds the records to render
+      const envelope = this.renderSerializerBuilders({ ...data, results: [] }) as object
       return {
-        ...data,
-        results: paginatedResults.map(result => this.singleObjectJson(result, opts)),
+        ...envelope,
+        results: paginatedResults.map((result, index) =>
+          this.singleObjectJson(result, opts, `results[${index}]`),
+        ),
       }
       //
     } else {
@@ -851,33 +858,69 @@ export default class PsychicController {
   /**
    * @internal
    *
-   * Renders a serializer builder, or an array of them, with the controller's
-   * serializer passthrough and render options. Anything else is returned as is.
+   * Renders every serializer builder in the data (the data itself, or one
+   * nested inside plain objects and arrays) with the controller's serializer
+   * passthrough and render options, through Dream's
+   * `renderSerializerBuilders`. Throws `UnrenderedModelInResponse`, so the
+   * response is answered as a server error instead of being sent, when the
+   * data is a Dream model or view model, or holds one nested inside plain
+   * objects and arrays. A builder's rendered output is not searched: Dream's
+   * serializer renderer refuses a model in an attribute's value itself. What
+   * a class instance other than a model or view model holds is not looked
+   * at. Anything else is returned as is.
+   *
+   * @param path - where the data sits in the response body, for the error
    */
-  private renderSerializerBuilders(data: unknown) {
-    return renderSerializerBuilders(data, this.defaultSerializerPassthrough, this.renderOpts)
+  private renderSerializerBuilders(data: unknown, path: string = '') {
+    const { data: rendered, unrendered } = DreamApp.system.renderSerializerBuilders(
+      data,
+      this.defaultSerializerPassthrough,
+      this.renderOpts,
+      path,
+    )
+    if (unrendered) {
+      const controllerClass = this.constructor as typeof PsychicController
+      throw new UnrenderedModelInResponse({
+        unrendered,
+        controllerClass,
+        action: this.action,
+        declaredSerializerNames: declaredSerializerNames(controllerClass.openapi?.[this.action]),
+      })
+    }
+    return rendered
   }
 
   /**
    * @internal
    *
    * Sends the data attached to a rescued HttpError (e.g. `this.conflict(MySerializer(obj))`)
-   * as JSON. Serializer builders, and arrays of them, are rendered the same way success
-   * responses render them (with the controller's serializer passthrough and render options).
-   * Anything else is sent as is, JSON-encoded, including a string, `0`, `false` and `''`.
+   * as JSON. Serializer builders, the data itself or nested inside plain objects and arrays,
+   * are rendered the same way success responses render them (with the controller's serializer
+   * passthrough and render options). Data that is a Dream model or view model, or holds one
+   * nested inside plain objects and arrays, is not sent: `UnrenderedModelInResponse` is
+   * thrown, and the request is answered as a server error. Anything else is sent as is, JSON-encoded, including a string, `0`, `false` and `''`.
    * On an endpoint with `fastJsonStringify`, an object or array (a rendered serializer
    * included) is serialized through the response schema the endpoint documents for the
    * status, when it documents one; a string, number or boolean is JSON-encoded without that
    * schema, so `this.conflict(false)` sends `false` whatever the schema describes.
    * The router calls this only for data other than `undefined` and `null` (see
    * `httpErrorHasBody`); an error without data is sent with an empty body.
+   *
+   * The error thrown when the data is refused, or a serializer in it throws
+   * while rendering, carries a copy of the HttpError, without its data, as its
+   * `cause` (see `attachHttpErrorWithoutDataAsCause`), so the log and the
+   * server:error hooks show which error helper was called and where, but not
+   * the data.
    */
-  private koaSendHttpErrorJson(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    data: any,
-    statusCode: number,
-  ) {
-    const body = this.renderSerializerBuilders(data)
+  private koaSendHttpErrorJson(httpError: HttpError) {
+    let body: unknown
+    try {
+      body = this.renderSerializerBuilders(httpError.data)
+    } catch (renderError) {
+      attachHttpErrorWithoutDataAsCause(renderError, httpError)
+      throw renderError
+    }
+    const statusCode = httpError.status
     // a string, number or boolean skips fast-json-stringify: through a schema
     // that describes an object, it sends one as `{}`, or throws when the
     // schema has a required property, turning the deliberate error into a 500
@@ -1843,6 +1886,29 @@ export default class PsychicController {
       }
     }
   }
+}
+
+/**
+ * @internal
+ *
+ * The names of the serializers an endpoint's `@OpenAPI` decorator names as
+ * its first argument (one, or each in an array), for an error message. A
+ * model or view model class named there is not a serializer and is left out.
+ */
+function declaredSerializerNames(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  openapiEndpointRenderer: OpenapiEndpointRenderer<any, any> | undefined,
+): string[] {
+  const declared: unknown = openapiEndpointRenderer?.dreamsOrSerializers
+  if (!declared) return []
+
+  return (Array.isArray(declared) ? declared : [declared])
+    .filter(candidate => DreamApp.system.isDreamSerializer(candidate))
+    .map(serializer => {
+      // Dream sets a serializer's globalName when the app loads its serializers
+      const { globalName, name } = serializer as { globalName?: string; name: string }
+      return globalName ?? name
+    })
 }
 
 // Since Dream explicitly types the return type of

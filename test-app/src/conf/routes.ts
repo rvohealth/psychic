@@ -25,6 +25,7 @@ import SerializerFallbackTestsController from '../app/controllers/SerializerFall
 import SerializerTestsController from '../app/controllers/SerializerTestsController.js'
 import ServerErrorsController from '../app/controllers/ServerErrorsController.js'
 import UnauthedUsersController from '../app/controllers/UnauthedUsersController.js'
+import UnrenderedResponseDataTestsController from '../app/controllers/UnrenderedResponseDataTestsController.js'
 import UsersController from '../app/controllers/UsersController.js'
 import User from '../app/models/User.js'
 
@@ -177,6 +178,89 @@ export default function routes(r: PsychicRouter) {
     'serializer-fallbacks/uses-openapi-serializer-with-serializer-key',
     SerializerFallbackTestsController,
     'usesOpenapiSerializerWithSerializerKey',
+  )
+
+  r.get(
+    'unrendered-response-data/model-under-declared-serializer',
+    UnrenderedResponseDataTestsController,
+    'modelUnderDeclaredSerializer',
+  )
+  r.get('unrendered-response-data/model-in-results', UnrenderedResponseDataTestsController, 'modelInResults')
+  r.get('unrendered-response-data/view-model', UnrenderedResponseDataTestsController, 'viewModel')
+  r.get(
+    'unrendered-response-data/model-in-array-element',
+    UnrenderedResponseDataTestsController,
+    'modelInArrayElement',
+  )
+  r.get(
+    'unrendered-response-data/respond-with-model',
+    UnrenderedResponseDataTestsController,
+    'respondWithModel',
+  )
+  r.get(
+    'unrendered-response-data/created-with-model',
+    UnrenderedResponseDataTestsController,
+    'createdWithModel',
+  )
+  r.get(
+    'unrendered-response-data/non-authoritative-information-with-model',
+    UnrenderedResponseDataTestsController,
+    'nonAuthoritativeInformationWithModel',
+  )
+  r.get(
+    'unrendered-response-data/conflict-with-model',
+    UnrenderedResponseDataTestsController,
+    'conflictWithModel',
+  )
+  r.get(
+    'unrendered-response-data/conflict-with-model-as-data',
+    UnrenderedResponseDataTestsController,
+    'conflictWithModelAsData',
+  )
+  r.get(
+    'unrendered-response-data/paginated-with-model-in-envelope',
+    UnrenderedResponseDataTestsController,
+    'paginatedWithModelInEnvelope',
+  )
+  r.get(
+    'unrendered-response-data/nested-serializer-builder',
+    UnrenderedResponseDataTestsController,
+    'nestedSerializerBuilder',
+  )
+  r.get(
+    'unrendered-response-data/nested-serializer-builder-array',
+    UnrenderedResponseDataTestsController,
+    'nestedSerializerBuilderArray',
+  )
+  r.get(
+    'unrendered-response-data/nested-serializer-builder-in-conflict',
+    UnrenderedResponseDataTestsController,
+    'nestedSerializerBuilderInConflict',
+  )
+  r.get(
+    'unrendered-response-data/model-in-serializer-output',
+    UnrenderedResponseDataTestsController,
+    'modelInSerializerOutput',
+  )
+  r.get(
+    'unrendered-response-data/conflict-with-model-in-serializer-output',
+    UnrenderedResponseDataTestsController,
+    'conflictWithModelInSerializerOutput',
+  )
+  r.get(
+    'unrendered-response-data/model-in-nested-serializer-output',
+    UnrenderedResponseDataTestsController,
+    'modelInNestedSerializerOutput',
+  )
+  r.get(
+    'unrendered-response-data/model-in-view-model-serializer-output',
+    UnrenderedResponseDataTestsController,
+    'modelInViewModelSerializerOutput',
+  )
+  r.get(
+    'unrendered-response-data/model-in-declared-serializer-output',
+    UnrenderedResponseDataTestsController,
+    'modelInDeclaredSerializerOutput',
   )
 
   // hooks tests
