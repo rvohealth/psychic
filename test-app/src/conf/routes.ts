@@ -243,6 +243,11 @@ export default function routes(r: PsychicRouter) {
     'modelInSerializerOutput',
   )
   r.get(
+    'unrendered-response-data/conflict-with-model-in-serializer-output',
+    UnrenderedResponseDataTestsController,
+    'conflictWithModelInSerializerOutput',
+  )
+  r.get(
     'unrendered-response-data/model-in-nested-serializer-output',
     UnrenderedResponseDataTestsController,
     'modelInNestedSerializerOutput',

@@ -14,6 +14,9 @@ import errorIsFromBodyParser, {
 import errorIsRethrownHookError from '../../helpers/error/errorIsRethrownHookError.js'
 import errorKoaCanHandle from '../../helpers/error/errorKoaCanHandle.js'
 import httpErrorHasBody from '../../helpers/error/httpErrorHasBody.js'
+import httpErrorWithoutData, {
+  attachHttpErrorWithoutDataAsCause,
+} from '../../helpers/error/httpErrorWithoutData.js'
 import toJson from '../../helpers/toJson.js'
 import PsychicApp from '../../psychic-app/index.js'
 
@@ -44,7 +47,10 @@ export const ERROR_LOGGING_DEPTH = 6
  *
  * When such an error's data cannot be sent, because it holds a model no
  * serializer rendered or a serializer in it throws while rendering, the
- * refusal or the render's error is answered as a server error instead.
+ * refusal or the render's error is answered as a server error instead, with
+ * a copy of the original error, without its data, as its `cause` (see
+ * `httpErrorWithoutData`), so the log and the hooks show what was thrown and
+ * where, but not the data the refusal keeps out of them.
  *
  * Anything else is a genuine server error, including a 500 and another
  * library's error that merely carries a 4xx or 5xx `status`: it is logged,
@@ -98,12 +104,15 @@ export default function errorBoundaryMiddleware(): Koa.Middleware {
         // handled response, not a server error; server:error hooks are never
         // called for them. Data holding a model or view model is not sent,
         // and a serializer that fails to render cannot be: the refusal, or
-        // the render's error, is answered below as a server error instead
+        // the render's error, is answered below as a server error instead,
+        // with the http error, without its data, as its `cause`, so the log
+        // and the hooks show what the middleware threw
         let handledBody: string | UnrenderedModelInResponse | null
         try {
           handledBody = handledErrorBody(err)
         } catch (renderError) {
           handledBody = null
+          if (err instanceof HttpError) attachHttpErrorWithoutDataAsCause(renderError, err)
           err = renderError as Error
         }
 
@@ -183,10 +192,11 @@ function statusFromError(err: unknown): number | null {
  * objects and arrays, are rendered by Dream's `renderSerializerBuilders`,
  * without serializer passthrough, since there is no controller here. When
  * the data is a Dream model or view model, or holds one nested inside plain
- * objects and arrays, nothing is sent: an `UnrenderedModelInResponse` is returned
- * (not thrown, since the boundary is already handling an error), for the
- * boundary to answer as a server error. The body is empty (`''`) for an
- * `HttpError` without data (`undefined` or `null`, see `httpErrorHasBody`)
+ * objects and arrays, nothing is sent: an `UnrenderedModelInResponse`, with
+ * a copy of the error, without its data, as its `cause`, is returned (not
+ * thrown, since the boundary is already handling an error), for the boundary
+ * to answer as a server error. The body is empty (`''`) for an `HttpError`
+ * without data (`undefined` or `null`, see `httpErrorHasBody`)
  * and for any other error; it is never a `null` body, which Koa would answer
  * with a 204. Never used for a server error, whose data is never sent.
  */
@@ -194,6 +204,6 @@ function handledErrorBody(err: Error): string | UnrenderedModelInResponse {
   if (!(err instanceof HttpError && httpErrorHasBody(err))) return ''
 
   const { data, unrendered } = DreamApp.system.renderSerializerBuilders(err.data)
-  if (unrendered) return new UnrenderedModelInResponse({ unrendered })
+  if (unrendered) return new UnrenderedModelInResponse({ unrendered, cause: httpErrorWithoutData(err) })
   return toJson(data)
 }

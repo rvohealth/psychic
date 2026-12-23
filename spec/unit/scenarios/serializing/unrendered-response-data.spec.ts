@@ -1,5 +1,8 @@
 import { specRequest as request } from '@rvoh/psychic-spec-helpers'
+import * as util from 'node:util'
 import { MockInstance } from 'vitest'
+import UnrenderedModelInResponse from '../../../../src/error/controller/UnrenderedModelInResponse.js'
+import HttpStatusConflict from '../../../../src/error/http/Conflict.js'
 import PsychicApp from '../../../../src/psychic-app/index.js'
 import PsychicServer from '../../../../src/server/index.js'
 import User from '../../../../test-app/src/app/models/User.js'
@@ -157,6 +160,100 @@ describe('a controller action sends plain data holding a model, view model or se
 
     it('is refused when the serializer the endpoint’s @OpenAPI decorator names renders it', async () => {
       await expectRefused('/unrendered-response-data/model-in-declared-serializer-output')
+    })
+  })
+
+  context('the error reported when an error helper’s data is refused or fails to render', () => {
+    // PsychicApp is initialized afresh before every spec (spec/unit/setup/hooks.ts),
+    // so a hook added here lasts for one spec only
+    function captureServerErrorHookErrors() {
+      const hookErrors: Error[] = []
+      PsychicApp.getOrFail().specialHooks.serverError.push(err => {
+        hookErrors.push(err)
+      })
+      return hookErrors
+    }
+
+    // a copy of the HttpStatusConflict the action's `this.conflict(...)`
+    // threw, with its class, status, message and stack, but not its data
+    function expectConflictWithoutDataAsCause(error: Error | undefined, action: string) {
+      const cause = error?.cause as HttpStatusConflict
+      expect(cause).toBeInstanceOf(HttpStatusConflict)
+      expect(cause.constructor).toBe(HttpStatusConflict)
+      expect(cause.status).toEqual(409)
+      expect(cause.message).toEqual('Http status 409 thrown')
+      expect(cause.stack).toContain(`UnrenderedResponseDataTestsController.${action}`)
+      expect(Object.hasOwn(cause, 'data')).toBe(false)
+    }
+
+    // the response, the log and everything the error a server:error hook
+    // receives holds (hidden properties such as `cause` included, at any
+    // depth) never contain the model's fields
+    async function expectNoUserFields(path: string) {
+      const hookErrors = captureServerErrorHookErrors()
+      const res = await request.get(path, 500)
+      expect(res.text).toEqual('')
+
+      const errors = loggedErrors()
+      expect(errors).toHaveLength(1)
+      expect(hookErrors).toHaveLength(1)
+      const everythingTheHookGets = util.inspect(hookErrors[0], { depth: null, showHidden: true })
+
+      for (const field of [user.email, user.passwordDigest]) {
+        expect(res.text).not.toContain(field)
+        expect(errors[0]).not.toContain(field)
+        expect(everythingTheHookGets).not.toContain(field)
+      }
+    }
+
+    it('reports the refusal of a model nested in the data with the HttpError, without its data, as its cause', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+      await request.get('/unrendered-response-data/conflict-with-model', 500)
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]).toBeInstanceOf(UnrenderedModelInResponse)
+      expectConflictWithoutDataAsCause(hookErrors[0], 'conflictWithModel')
+      expect(loggedErrors()[0]).toContain('[cause]: HttpStatusConflict')
+    })
+
+    it('reports the refusal of a model given as the data with the HttpError, without its data, as its cause', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+      await request.get('/unrendered-response-data/conflict-with-model-as-data', 500)
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]).toBeInstanceOf(UnrenderedModelInResponse)
+      expectConflictWithoutDataAsCause(hookErrors[0], 'conflictWithModelAsData')
+    })
+
+    it('reports the error a serializer in the data throws while rendering with the HttpError, without its data, as its cause', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+      await request.get('/unrendered-response-data/conflict-with-model-in-serializer-output', 500)
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]).not.toBeInstanceOf(UnrenderedModelInResponse)
+      expectConflictWithoutDataAsCause(hookErrors[0], 'conflictWithModelInSerializerOutput')
+      expect(loggedErrors()[0]).toContain('[cause]: HttpStatusConflict')
+    })
+
+    it('never sends, logs or passes to server:error hooks the fields of a model nested in the data', async () => {
+      await expectNoUserFields('/unrendered-response-data/conflict-with-model')
+    })
+
+    it('never sends, logs or passes to server:error hooks the fields of a model given as the data', async () => {
+      await expectNoUserFields('/unrendered-response-data/conflict-with-model-as-data')
+    })
+
+    it('never sends, logs or passes to server:error hooks the fields of a model a serializer in the data renders', async () => {
+      await expectNoUserFields('/unrendered-response-data/conflict-with-model-in-serializer-output')
+    })
+
+    it('gives the refusal from a success helper, which throws no error, no cause', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+      await request.get('/unrendered-response-data/respond-with-model', 500)
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]).toBeInstanceOf(UnrenderedModelInResponse)
+      expect(Object.hasOwn(hookErrors[0]!, 'cause')).toBe(false)
     })
   })
 })

@@ -42,13 +42,19 @@ export default class UnrenderedModelInResponse extends Error {
     controllerClass,
     action,
     declaredSerializerNames = [],
+    cause,
   }: {
     unrendered: UnrenderedResponseValue
     controllerClass?: typeof PsychicController
     action?: string
     declaredSerializerNames?: string[]
+    // a copy, without its data, of the error whose data held the value, e.g.
+    // the HttpError middleware threw (see httpErrorWithoutData), so the
+    // report names where the data came from but never holds the value. Left
+    // off, the error has no `cause` at all, rather than an undefined one
+    cause?: unknown
   }) {
-    super()
+    super(undefined, cause === undefined ? undefined : { cause })
     this.path = truncate(unrendered.path, MAX_PATH_LENGTH)
     this.kind = unrendered.value instanceof Dream ? 'a Dream model' : 'a view model'
     this.className = unrendered.value.constructor?.name || 'anonymous'

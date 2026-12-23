@@ -434,7 +434,7 @@ suggested fix:  "${convertRouteParams(path)}"
       if (errorIsRescuableHttpError(err)) {
         const httpErr = err as HttpError
         if (httpErrorHasBody(httpErr)) {
-          controllerInstance['koaSendHttpErrorJson'](httpErr.data, httpErr.status)
+          controllerInstance['koaSendHttpErrorJson'](httpErr)
         } else {
           controllerInstance['koaSendStatus'](httpErr.status)
         }

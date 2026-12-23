@@ -2,7 +2,10 @@ import { specRequest as request } from '@rvoh/psychic-spec-helpers'
 import Koa from 'koa'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
+import * as util from 'node:util'
 import { MockInstance } from 'vitest'
+import UnrenderedModelInResponse from '../../../src/error/controller/UnrenderedModelInResponse.js'
+import HttpStatusConflict from '../../../src/error/http/Conflict.js'
 import { PsychicServer } from '../../../src/package-exports/index.js'
 import PsychicApp from '../../../src/psychic-app/index.js'
 import errorBoundaryMiddleware from '../../../src/server/helpers/errorBoundaryMiddleware.js'
@@ -17,6 +20,43 @@ describe('PsychicServer error boundary', () => {
   function serverErrorHookCallCount() {
     return (process.env.__PSYCHIC_HOOKS_TEST_CACHE || '').split(',').filter(entry => entry === 'server:error')
       .length
+  }
+
+  // PsychicApp is initialized afresh before every spec (spec/unit/setup/hooks.ts),
+  // so a hook added here lasts for one spec only
+  function captureServerErrorHookErrors() {
+    const hookErrors: Error[] = []
+    PsychicApp.getOrFail().specialHooks.serverError.push(err => {
+      hookErrors.push(err)
+    })
+    return hookErrors
+  }
+
+  // the cause the boundary reports with an HttpError's refused or unrenderable
+  // data: a copy of the HttpError the middleware (test-app/src/conf/app.ts)
+  // threw, with its class, status, message and stack, but not its data
+  function expectHttpErrorWithoutDataAsCause(error: Error | undefined) {
+    const cause = error?.cause as HttpStatusConflict
+    expect(cause).toBeInstanceOf(HttpStatusConflict)
+    expect(cause.constructor).toBe(HttpStatusConflict)
+    expect(cause.status).toEqual(409)
+    expect(cause.message).toEqual('Http status 409 thrown')
+    expect(cause.stack).toContain('test-app/src/conf/app.ts')
+    expect(Object.hasOwn(cause, 'data')).toBe(false)
+  }
+
+  // the email and password digest of the model the middleware's HttpError
+  // data holds (middlewareUser in test-app/src/conf/app.ts)
+  const middlewareUserFields = ['middleware@password-digest', 'middleware-password-digest']
+
+  function expectNoMiddlewareUserFields(text: string) {
+    for (const field of middlewareUserFields) expect(text).not.toContain(field)
+  }
+
+  // everything the error a server:error hook receives holds, hidden
+  // properties such as `cause` included, at any depth
+  function everythingIn(error: Error | undefined) {
+    return util.inspect(error, { depth: null, showHidden: true })
   }
 
   context('an error thrown from middleware (never reaching the router)', () => {
@@ -96,6 +136,35 @@ describe('PsychicServer error boundary', () => {
       expect(errors[0]![1]).toContain('value: User (a Dream model)')
       expect(errors[0]![1]).not.toContain('controller:')
     })
+
+    it('reports the refusal with the HttpError the middleware threw, without its data, as its cause, logging both', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+
+      const res = await request.get('/middleware-error-409-with-model-with-password-digest', 500)
+      expect(res.text).toEqual('')
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]).toBeInstanceOf(UnrenderedModelInResponse)
+      expectHttpErrorWithoutDataAsCause(hookErrors[0])
+
+      const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]![1]).toContain('[cause]: HttpStatusConflict')
+    })
+
+    it('never logs any of the model’s fields, nor passes them to server:error hooks', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+
+      const res = await request.get('/middleware-error-409-with-model-with-password-digest', 500)
+      expectNoMiddlewareUserFields(res.text)
+
+      const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+      expect(errors).toHaveLength(1)
+      expectNoMiddlewareUserFields(String(errors[0]![1]))
+
+      expect(hookErrors).toHaveLength(1)
+      expectNoMiddlewareUserFields(everythingIn(hookErrors[0]))
+    })
   })
 
   context('an HttpError thrown from middleware whose serializer data fails to render', () => {
@@ -113,6 +182,60 @@ describe('PsychicServer error boundary', () => {
       const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
       expect(errors).toHaveLength(1)
       expect(errors[0]![1]).toContain('middleware serializer render failed')
+    })
+
+    it('reports the render error, keeping its own stack, with the HttpError the middleware threw, without its data, as its cause, logging both', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+
+      const res = await request.get('/middleware-error-409-with-failing-serializer', 500)
+      expect(res.text).toEqual('')
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]!.message).toEqual('middleware serializer render failed')
+      expect(hookErrors[0]!.stack).toContain('middleware serializer render failed')
+      expectHttpErrorWithoutDataAsCause(hookErrors[0])
+
+      const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]![1]).toContain('[cause]: HttpStatusConflict')
+    })
+
+    it('never logs the fields of a model the data holds, nor passes them to server:error hooks', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+
+      // Dream's serializer renderer refuses the model a serializer's attribute holds
+      const res = await request.get('/middleware-error-409-with-model-in-serializer-output', 500)
+      expect(res.text).toEqual('')
+      expectNoMiddlewareUserFields(res.text)
+
+      const errors = logWithLevelSpy.mock.calls.filter(([level]) => level === 'error')
+      expect(errors).toHaveLength(1)
+      expectNoMiddlewareUserFields(String(errors[0]![1]))
+
+      expect(hookErrors).toHaveLength(1)
+      expectHttpErrorWithoutDataAsCause(hookErrors[0])
+      expectNoMiddlewareUserFields(everythingIn(hookErrors[0]))
+    })
+
+    it('keeps a cause the render error already has', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+
+      await request.get('/middleware-error-409-with-failing-serializer-with-cause', 500)
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]!.message).toEqual('middleware serializer render failed')
+      expect(hookErrors[0]!.cause).toEqual('its own cause')
+    })
+
+    it('reports a frozen render error, which cannot take a cause, as it is', async () => {
+      const hookErrors = captureServerErrorHookErrors()
+
+      const res = await request.get('/middleware-error-409-with-failing-serializer-frozen', 500)
+      expect(res.text).toEqual('')
+
+      expect(hookErrors).toHaveLength(1)
+      expect(hookErrors[0]!.message).toEqual('middleware serializer render failed')
+      expect(hookErrors[0]!.cause).toBeUndefined()
     })
   })
 

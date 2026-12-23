@@ -26,6 +26,7 @@ import HttpStatusForbidden from '../error/http/Forbidden.js'
 import HttpStatusGatewayTimeout from '../error/http/GatewayTimeout.js'
 import HttpStatusGone from '../error/http/Gone.js'
 import HttpStatusImATeapot from '../error/http/ImATeapot.js'
+import HttpError from '../error/http/index.js'
 import HttpStatusInsufficientStorage from '../error/http/InsufficientStorage.js'
 import HttpStatusInternalServerError from '../error/http/InternalServerError.js'
 import HttpStatusLocked from '../error/http/Locked.js'
@@ -49,6 +50,7 @@ import HttpStatusUnprocessableContent from '../error/http/UnprocessableContent.j
 import HttpStatusUnsupportedMediaType from '../error/http/UnsupportedMediaType.js'
 import EnvInternal from '../helpers/EnvInternal.js'
 import { KoaHttpError, setKoaHttpErrorHeaders } from '../helpers/error/errorIsDeliberateHttpError.js'
+import { attachHttpErrorWithoutDataAsCause } from '../helpers/error/httpErrorWithoutData.js'
 import isSafeRedirectTarget from '../helpers/isSafeRedirectTarget.js'
 import toJson from '../helpers/toJson.js'
 import OpenapiEndpointRenderer from '../openapi-renderer/endpoint.js'
@@ -903,13 +905,22 @@ export default class PsychicController {
    * schema, so `this.conflict(false)` sends `false` whatever the schema describes.
    * The router calls this only for data other than `undefined` and `null` (see
    * `httpErrorHasBody`); an error without data is sent with an empty body.
+   *
+   * The error thrown when the data is refused, or a serializer in it throws
+   * while rendering, carries a copy of the HttpError, without its data, as its
+   * `cause` (see `attachHttpErrorWithoutDataAsCause`), so the log and the
+   * server:error hooks show which error helper was called and where, but not
+   * the data.
    */
-  private koaSendHttpErrorJson(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    data: any,
-    statusCode: number,
-  ) {
-    const body = this.renderSerializerBuilders(data)
+  private koaSendHttpErrorJson(httpError: HttpError) {
+    let body: unknown
+    try {
+      body = this.renderSerializerBuilders(httpError.data)
+    } catch (renderError) {
+      attachHttpErrorWithoutDataAsCause(renderError, httpError)
+      throw renderError
+    }
+    const statusCode = httpError.status
     // a string, number or boolean skips fast-json-stringify: through a schema
     // that describes an object, it sends one as `{}`, or throws when the
     // schema has a required property, turning the deliberate error into a 500

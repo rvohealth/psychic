@@ -82,6 +82,11 @@ export default class UnrenderedResponseDataTestsController extends ApplicationCo
     this.ok(UserHolderSerializer(new UserHolder(await User.firstOrFail())))
   }
 
+  // the serializer given to an error helper throws while rendering
+  public async conflictWithModelInSerializerOutput() {
+    this.conflict(UserHolderSerializer(new UserHolder(await User.firstOrFail())))
+  }
+
   public async modelInNestedSerializerOutput() {
     this.ok({ holder: UserHolderSerializer(new UserHolder(await User.firstOrFail())) })
   }
