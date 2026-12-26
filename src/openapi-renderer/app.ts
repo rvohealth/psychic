@@ -14,6 +14,7 @@ import {
   OpenapiParameterResponse,
   OpenapiRenderOpts,
   OpenapiSchema,
+  requestBodySchema,
 } from './endpoint.js'
 import legacyImplicitRequestBodyParamsConfig from './helpers/legacyImplicitRequestBodyParamsConfig.js'
 import OpenapiEnumCollector from './helpers/OpenapiEnumCollector.js'
@@ -246,12 +247,7 @@ export default class OpenapiAppRenderer {
         const payloadValidator = payloadValidators.get(methodObject)
         if (!payloadValidator) continue
 
-        if (
-          payloadValidator.requestBodyRejectsEmptyObject(
-            requestBody.content?.['application/json']?.schema,
-            components,
-          )
-        ) {
+        if (payloadValidator.requestBodyRejectsEmptyObject(requestBodySchema(requestBody), components)) {
           methodObject.requestBody = { ...requestBody, required: true }
         }
       }

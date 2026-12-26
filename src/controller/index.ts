@@ -51,6 +51,7 @@ import HttpStatusUnsupportedMediaType from '../error/http/UnsupportedMediaType.j
 import EnvInternal from '../helpers/EnvInternal.js'
 import { KoaHttpError, setKoaHttpErrorHeaders } from '../helpers/error/errorIsDeliberateHttpError.js'
 import { attachHttpErrorWithoutDataAsCause } from '../helpers/error/httpErrorWithoutData.js'
+import isObject from '../helpers/isObject.js'
 import isSafeRedirectTarget from '../helpers/isSafeRedirectTarget.js'
 import toJson from '../helpers/toJson.js'
 import OpenapiEndpointRenderer from '../openapi-renderer/endpoint.js'
@@ -58,6 +59,7 @@ import OpenapiPayloadValidator from '../openapi-renderer/helpers/OpenapiPayloadV
 import schemaForFastJsonStringify from '../openapi-renderer/helpers/schemaForFastJsonStringify.js'
 import { cacheStringify, getCachedStringify } from '../openapi-renderer/helpers/stringify-cache.js'
 import PsychicApp from '../psychic-app/index.js'
+import { requestIsForm } from '../server/helpers/requestBodyType.js'
 import Params, {
   type ExtractedDreamParamSafeAttributes,
   ExtractParamsOpts,
@@ -1786,11 +1788,35 @@ export default class PsychicController {
     const openapiEndpointRenderer = this.currentOpenapiRenderer
     if (!openapiEndpointRenderer) return
 
+    this.convertDeclaredForm(openapiEndpointRenderer)
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
     const body = (this.ctx.request as any).body
     this.computedOpenapiNames.forEach(openapiName => {
       new OpenapiPayloadValidator(openapiName, openapiEndpointRenderer).validateOpenapiRequestBody(body)
     })
+  }
+
+  /**
+   * When the endpoint declares that it takes a form, and was sent one,
+   * replaces the request body with a copy whose values are in the types the
+   * endpoint declares, so that params holds what the same request would give it
+   * as JSON. This does not wait on request validation being active, nor on the
+   * controller being in an OpenAPI document. `ctx.request.rawBody` keeps the
+   * form as it was sent.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private convertDeclaredForm(openapiEndpointRenderer: OpenapiEndpointRenderer<any, any>): void {
+    const validators = OpenapiPayloadValidator.forForm(openapiEndpointRenderer, this.computedOpenapiNames)
+    if (!validators.length || !requestIsForm(this.ctx)) return
+
+    const request = this.ctx.request as { body?: unknown }
+    if (!isObject(request.body)) return
+
+    request.body = validators.reduce(
+      (body, validator) => validator.convertFormBody(body),
+      request.body as object,
+    )
   }
 
   /**

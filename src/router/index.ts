@@ -60,6 +60,21 @@ export default class PsychicRouter {
     return this.currentNamespaces.map(n => n.namespace)
   }
 
+  private koaRouter: KoaRouter | undefined
+  private controllerActionRoutes = new WeakMap<object, ControllerActionRouteConfig>()
+
+  /**
+   * @internal
+   *
+   * The controller action a request is routed to, without running it: that of
+   * the first route its method and path match, as in `commit`. Undefined when
+   * no route matches, or when the first that does was given Koa middleware.
+   */
+  public controllerActionRouteFor(ctx: Koa.Context): ControllerActionRouteConfig | undefined {
+    const layer = this.koaRouter?.match(ctx.path, ctx.method).pathAndMethod[0]
+    return layer && this.controllerActionRoutes.get(layer)
+  }
+
   // this is called after all routes have been processed.
   public commit() {
     const app = this.app
@@ -79,11 +94,14 @@ export default class PsychicRouter {
         router[routeConf.httpMethod](routePath(routeConf.path), async (ctx: Koa.Context) => {
           await this.handle(routeConf.controller, routeConf.action, { ctx })
         })
+        this.controllerActionRoutes.set(router.stack.at(-1)!, routeConf)
       }
     })
 
     app.use(router.routes())
     app.use(router.allowedMethods())
+
+    this.koaRouter = router
   }
 
   get(path: string): void

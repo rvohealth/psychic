@@ -11,6 +11,8 @@ import CookiesTestController from '../app/controllers/CookiesTestController.js'
 import EnumSyncCrossChainTestsController from '../app/controllers/EnumSyncCrossChainTestsController.js'
 import InternalEnumSyncTestsController from '../app/controllers/Internal/EnumSyncTestsController.js'
 import MobileEnumSyncTestsController from '../app/controllers/MobileEnumSyncTestsController.js'
+import FormBodyConversionTestsController from '../app/controllers/FormBodyConversionTestsController.js'
+import FormBodyTestsController from '../app/controllers/FormBodyTestsController.js'
 import GreeterController from '../app/controllers/GreeterController.js'
 import OpenapiDecoratorTestController from '../app/controllers/OpenapiDecoratorTestsController.js'
 import OpenapiMissingRouteTestController from '../app/controllers/OpenapiMissingRouteTestController.js'
@@ -25,6 +27,8 @@ import SerializerFallbackTestsController from '../app/controllers/SerializerFall
 import SerializerTestsController from '../app/controllers/SerializerTestsController.js'
 import ServerErrorsController from '../app/controllers/ServerErrorsController.js'
 import UnauthedUsersController from '../app/controllers/UnauthedUsersController.js'
+import UnconfiguredDocumentFormBodyTestsController from '../app/controllers/UnconfiguredDocumentFormBodyTestsController.js'
+import UndocumentedFormBodyTestsController from '../app/controllers/UndocumentedFormBodyTestsController.js'
 import UnrenderedResponseDataTestsController from '../app/controllers/UnrenderedResponseDataTestsController.js'
 import UsersController from '../app/controllers/UsersController.js'
 import User from '../app/models/User.js'
@@ -142,6 +146,30 @@ export default function routes(r: PsychicRouter) {
     OpenapiValidationTestsController,
     'requestBodySerializerOpenapiTest',
   )
+
+  r.post('form-body-tests/form', FormBodyTestsController, 'form')
+  r.post('form-body-tests/form-without-validation', FormBodyTestsController, 'formWithoutValidation')
+  r.post('form-body-tests/form-or-json', FormBodyTestsController, 'formOrJson')
+  r.post('form-body-tests/json', FormBodyTestsController, 'jsonOnly')
+  r.post('form-body-tests/model-form', FormBodyTestsController, 'modelForm')
+  r.post('form-body-tests/serializer-form', FormBodyTestsController, 'serializerForm')
+  r.post('form-body-tests/undescribed-form', FormBodyTestsController, 'undescribedForm')
+  r.post('form-body-tests/undocumented-form', UndocumentedFormBodyTestsController, 'form')
+  r.post('form-body-tests/unconfigured-document-form', UnconfiguredDocumentFormBodyTestsController, 'form')
+
+  r.post('form-body-conversion-tests/fields', FormBodyConversionTestsController, 'fields')
+  r.post(
+    'form-body-conversion-tests/fields-without-validation',
+    FormBodyConversionTestsController,
+    'fieldsWithoutValidation',
+  )
+  r.post('form-body-conversion-tests/variants', FormBodyConversionTestsController, 'variants')
+  r.post(
+    'form-body-conversion-tests/variants-without-validation',
+    FormBodyConversionTestsController,
+    'variantsWithoutValidation',
+  )
+  r.post('form-body-conversion-tests/model-form', FormBodyConversionTestsController, 'modelForm')
 
   r.post('beforeAction403', OpenapiValidationTestsController, 'beforeAction403')
   r.post('beforeActionParamsAccessed', OpenapiValidationTestsController, 'beforeActionParamsAccessed')

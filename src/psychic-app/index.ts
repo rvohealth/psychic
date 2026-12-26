@@ -20,6 +20,7 @@ import PsychicAppInitMissingApiRoot from '../error/psychic-app/init-missing-api-
 import PsychicAppInitMissingCallToLoadControllers from '../error/psychic-app/init-missing-call-to-load-controllers.js'
 import PsychicAppInitMissingRoutesCallback from '../error/psychic-app/init-missing-routes-callback.js'
 import PsychicAppInvalidOriginCheck from '../error/psychic-app/invalid-origin-check.js'
+import PsychicAppInvalidRefuseUndeclaredForms from '../error/psychic-app/invalid-refuse-undeclared-forms.js'
 import cookieMaxAgeFromCookieOpts from '../helpers/cookieMaxAgeFromCookieOpts.js'
 import EnvInternal from '../helpers/EnvInternal.js'
 import pascalizeFileName from '../helpers/pascalizeFileName.js'
@@ -36,11 +37,12 @@ import {
   serializersToSchemaObjects,
 } from '../openapi-renderer/endpoint.js'
 import legacyImplicitRequestBodyParamsConfig from '../openapi-renderer/helpers/legacyImplicitRequestBodyParamsConfig.js'
+import OpenapiPayloadValidator from '../openapi-renderer/helpers/OpenapiPayloadValidator.js'
 import openapiRoute from '../openapi-renderer/helpers/openapiRoute.js'
 import suppressResponseEnumsConfig from '../openapi-renderer/helpers/suppressResponseEnumsConfig.js'
 import SerializerOpenapiRenderer from '../openapi-renderer/SerializerOpenapiRenderer.js'
 import PsychicRouter from '../router/index.js'
-import { RouteConfig } from '../router/route-manager.js'
+import { ControllerActionRouteConfig, RouteConfig } from '../router/route-manager.js'
 import { HttpMethods } from '../router/types.js'
 import { createPsychicHttpInstance } from '../server/helpers/startPsychicServer.js'
 import PsychicServer from '../server/index.js'
@@ -139,7 +141,12 @@ export default class PsychicApp {
         // cache can be processed
         await psychicApp.buildRoutesCache()
 
+        psychicApp.validateRequestBodyContentTypesOrFail()
+
         psychicApp.buildOpenapiCache()
+
+        // reads the components of the documents just built
+        psychicApp.validateFormRequestBodiesOrFail()
 
         // Dream compiles the validator of every shape a model declares (the
         // one Params.for checks a request value with) once this returns, in
@@ -178,6 +185,38 @@ export default class PsychicApp {
    */
   public get routesCache() {
     return this._routesCache
+  }
+
+  /**
+   * Refuses, at boot, a routed action whose `@OpenAPI` `requestBody` declares
+   * a `contentType` Psychic does not take. It reads the routes, not the
+   * OpenAPI documents, because the declaration decides what a request may send
+   * even when the controller is in no document the app configures.
+   */
+  private validateRequestBodyContentTypesOrFail(): void {
+    this.routesCache.forEach(route => {
+      const { controller, action } = route as Partial<ControllerActionRouteConfig>
+      if (!controller || !action) return
+      controller.openapi?.[action]?.validateRequestBodyContentTypeOrFail()
+    })
+  }
+
+  /**
+   * Refuses, at boot, a routed action that takes a form and whose
+   * `requestBody` does not compile, such as one that references a component
+   * the app does not declare. Every form sent there is converted with it,
+   * whether or not the action validates its request body.
+   */
+  private validateFormRequestBodiesOrFail(): void {
+    this.routesCache.forEach(route => {
+      const { controller, action } = route as Partial<ControllerActionRouteConfig>
+      const openapiEndpointRenderer = action && controller?.openapi?.[action]
+      if (!openapiEndpointRenderer) return
+      OpenapiPayloadValidator.forForm(
+        openapiEndpointRenderer,
+        (controller.openapiNames as readonly string[]) || [],
+      ).forEach(validator => validator.formBodyConverterOrFail())
+    })
   }
 
   /**
@@ -438,6 +477,10 @@ Try setting it to something valid, like:
    *   header, the host in its `Origin` is the request's own. For such a
    *   browser, a proxy in front of the app must pass the `Host` header on
    *   unchanged, or send `X-Forwarded-Host` to an app with `koaApp.proxy` on.
+   *   With `koaApp.proxy` on, the proxy must always set `X-Forwarded-Host`
+   *   itself, replacing any value the client sent. If it passes that value on,
+   *   or adds to it, a page on another host can name its own host there and be
+   *   let through. Psychic cannot tell who wrote the header.
    * - a request from an origin the `cors` setting's `origin` names or, when
    *   it is a function, returns for that request. There is no second list to
    *   keep. An `origin` that is absent or `'*'`, or a function that returns
@@ -464,6 +507,73 @@ Try setting it to something valid, like:
    */
   public get originCheck(): boolean | PsychicOriginCheckOptions {
     return this._originCheck
+  }
+
+  private _refuseUndeclaredForms: boolean = false
+  /**
+   * Whether Psychic answers a form with a 415 when the controller action it is
+   * sent to does not declare that it takes one, from
+   * `psy.set('refuseUndeclaredForms', …)`. `false`, the default, parses such a
+   * form as the `json` setting says, which is into params unless its
+   * `enableTypes` leaves forms out.
+   *
+   * Turn it on in an app whose front end sends JSON. A form is the one kind of
+   * body a page on any site can post with its fields in params, without the
+   * browser first asking the app (a CORS preflight), so an action that never
+   * expects one should not take it.
+   *
+   * ```ts
+   * psy.set('refuseUndeclaredForms', true)
+   * ```
+   *
+   * ### Declaring a form
+   *
+   * An action that takes a form, such as a webhook, says so in its `@OpenAPI`
+   * `requestBody`:
+   *
+   * ```ts
+   * \@OpenAPI({
+   *   status: 204,
+   *   requestBody: {
+   *     contentType: 'application/x-www-form-urlencoded',
+   *     type: 'object',
+   *     required: ['From'],
+   *     properties: { From: 'string', Body: 'string', NumMedia: 'integer' },
+   *   },
+   * })
+   * public create() {
+   *   this.castParam('From', 'string')
+   * }
+   * ```
+   *
+   * Its fields arrive in params in their declared types, and
+   * `this.ctx.request.rawBody` holds the form as it was sent, for checking the
+   * webhook's signature. That works, and JSON sent to an action that declares
+   * only a form gets a 415, whether this setting is on or off.
+   *
+   * ### What it refuses
+   *
+   * A form sent to any controller action that does not declare one, an action
+   * with no `@OpenAPI` included, before the form is parsed. The 415's
+   * `Accept` header names what the action takes.
+   *
+   * ### What it does not cover
+   *
+   * - Koa middleware, mounted or given to a route: it has nowhere to declare a
+   *   form. `psy.set('json', { enableTypes: ['json'] })` keeps Psychic from
+   *   parsing forms there, and does not keep a declared form from being parsed.
+   * - multipart forms and raw text, which Psychic does not parse, so none of
+   *   their fields reach params.
+   * - a post with an empty body, which reaches an action unless request
+   *   validation refuses it.
+   *
+   * A page on another host can still send all three with the user's cookies, so
+   * this does not replace `PsychicApp#originCheck`. A form another site has
+   * the user's browser post, such as Sign in with Apple's, needs both its
+   * declaration and that check's `exempt`.
+   */
+  public get refuseUndeclaredForms(): boolean {
+    return this._refuseUndeclaredForms
   }
 
   private _redirectAllowedHosts: readonly string[] = Object.freeze([])
@@ -493,6 +603,10 @@ Try setting it to something valid, like:
    * See https://github.com/koajs/bodyparser for the full option list
    * (`jsonLimit`, `formLimit`, `textLimit`, `xmlLimit`, `enableTypes`,
    * `jsonStrict`, `detectJSON`, etc.).
+   *
+   * A form sent to an action that declares one (the `contentType` of its
+   * `@OpenAPI` `requestBody`) is parsed whatever `enableTypes` and
+   * `detectJSON` say; the other options, `formLimit` included, apply to it.
    */
   public get jsonOptions(): BodyParserOptions | undefined {
     return this._jsonOptions
@@ -896,7 +1010,9 @@ Try setting it to something valid, like:
                                                 ? readonly string[]
                                                 : Opt extends 'originCheck'
                                                   ? boolean | PsychicOriginCheckOptions
-                                                  : never,
+                                                  : Opt extends 'refuseUndeclaredForms'
+                                                    ? boolean
+                                                    : never,
   ): void
   public set<Opt extends PsychicAppOption>(option: Opt, unknown1: unknown, unknown2?: unknown) {
     const value = unknown2 || unknown1
@@ -951,6 +1067,13 @@ Try setting it to something valid, like:
 
       case 'originCheck':
         this._originCheck = this.validOriginCheckOrFail(value)
+        break
+
+      case 'refuseUndeclaredForms':
+        // conf/app.ts runs during PsychicApp.init, so a value that got past
+        // the types stops the boot
+        if (typeof value !== 'boolean') throw new PsychicAppInvalidRefuseUndeclaredForms(value)
+        this._refuseUndeclaredForms = value
         break
 
       case 'redirectAllowedHosts':
@@ -1101,6 +1224,7 @@ export type PsychicAppOption =
   | 'paths'
   | 'port'
   | 'redirectAllowedHosts'
+  | 'refuseUndeclaredForms'
   | 'routes'
   | 'saltRounds'
   | 'ssl'

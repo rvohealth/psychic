@@ -1,5 +1,5 @@
-import { OpenapiSchemaArray } from '@rvoh/dream/openapi'
 import { ValidateFunction } from 'ajv'
+import InvalidFormRequestBody from '../../error/openapi/InvalidFormRequestBody.js'
 import OpenapiRequestValidationFailure from '../../error/openapi/OpenapiRequestValidationFailure.js'
 import OpenapiResponseValidationFailure from '../../error/openapi/OpenapResponseValidationFailure.js'
 import {
@@ -9,15 +9,23 @@ import {
 } from '../../helpers/validateOpenApiSchema.js'
 import PsychicApp from '../../psychic-app/index.js'
 import { OpenapiValidateTarget } from '../defaults.js'
+import { SerializerArray } from '../body-segment.js'
 import OpenapiEndpointRenderer, {
   OpenapiContent,
   OpenapiParameterResponse,
   OpenapiRenderOpts,
+  requestBodySchema,
+  serializersToSchemaObjects,
 } from '../endpoint.js'
+import formBodyConverter, { FormBodyConverter } from './formBodyConverter.js'
+import isOpenapiArraySchema from './isOpenapiArraySchema.js'
 import legacyImplicitRequestBodyParamsConfig from './legacyImplicitRequestBodyParamsConfig.js'
 import schemaRejectsEmptyObject from './schemaRejectsEmptyObject.js'
 import suppressResponseEnumsConfig from './suppressResponseEnumsConfig.js'
 import { cacheValidator, getCachedValidator } from './validator-cache.js'
+
+// each endpoint's compiled form converters, by openapiName
+const formBodyConverters = new WeakMap<object, Record<string, FormBodyConverter | undefined>>()
 
 /**
  * @internal
@@ -60,16 +68,128 @@ export default class OpenapiPayloadValidator {
     const routes = PsychicApp.getOrFail().routesCache
 
     if (openapiEndpointRenderer.shouldValidateRequestBody(openapiName)) {
-      const openapiPathObject = openapiEndpointRenderer['computedRequestBody'](routes, {
-        openapiName,
-        renderOpts: this.renderOpts,
-      }).openapi
+      const schema = requestBodySchema(
+        openapiEndpointRenderer['computedRequestBody'](routes, {
+          openapiName,
+          renderOpts: this.renderOpts,
+        }).openapi,
+      )
 
-      const requestBodySchema = openapiPathObject?.['content']?.['application/json']?.['schema']
-      if (requestBodySchema) {
-        this.validateOrFail(body, requestBodySchema, 'requestBody')
+      if (schema) {
+        this.validateOrFail(body, schema, 'requestBody')
       }
     }
+  }
+
+  /**
+   * @internal
+   *
+   * Converts the values of a form, which are all text, to the types the
+   * endpoint's request body declares, whether or not the endpoint
+   * validates its request body. Nothing is refused here (see
+   * formBodyConverter); an endpoint that validates then checks the
+   * converted body with validateOpenapiRequestBody, as it checks JSON.
+   *
+   * Call it only for a form, sent to an endpoint that declares one.
+   *
+   * @param body - the parsed form
+   * @returns the form converted, the one given left as it was
+   */
+  public convertFormBody(body: object): object {
+    return this.formBodyConverterOrFail()(body)
+  }
+
+  /**
+   * @internal
+   *
+   * What convertFormBody converts with, compiled once. PsychicApp.init calls
+   * this for every routed action that takes a form, so that a request body
+   * that does not compile stops the boot, and not the first form.
+   */
+  public formBodyConverterOrFail(): FormBodyConverter {
+    const converters = formBodyConverters.get(this.openapiEndpointRenderer) ?? {}
+    formBodyConverters.set(this.openapiEndpointRenderer, converters)
+
+    try {
+      return (converters[this.openapiName] ??= this.buildFormBodyConverter())
+    } catch (cause) {
+      throw new InvalidFormRequestBody(
+        this.openapiEndpointRenderer['controllerClass'],
+        this.openapiEndpointRenderer['action'],
+        this.openapiName,
+        cause,
+      )
+    }
+  }
+
+  /**
+   * @internal
+   *
+   * The validators whose convertFormBody a form sent to this endpoint goes
+   * through, none when it does not take one. A body is rendered with a
+   * document's settings; a controller in none that the app configures uses
+   * those of `default`, which always exists.
+   *
+   * @param openapiEndpointRenderer - the endpoint
+   * @param openapiNames - the openapiNames of its controller
+   */
+  public static forForm(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    openapiEndpointRenderer: OpenapiEndpointRenderer<any, any>,
+    openapiNames: readonly string[],
+  ): OpenapiPayloadValidator[] {
+    if (!openapiEndpointRenderer.requestBodyContentTypes.includes('application/x-www-form-urlencoded'))
+      return []
+
+    const { openapi } = PsychicApp.getOrFail()
+    const configuredNames = openapiNames.filter(openapiName => openapi[openapiName])
+    return (configuredNames.length ? configuredNames : ['default']).map(
+      openapiName => new OpenapiPayloadValidator(openapiName, openapiEndpointRenderer),
+    )
+  }
+
+  private buildFormBodyConverter(): FormBodyConverter {
+    const { openapi, referencedSerializers } = this.openapiEndpointRenderer['requestBodyShape']({
+      openapiName: this.openapiName,
+      renderOpts: this.renderOpts,
+    })
+
+    return formBodyConverter({
+      schema: requestBodySchema(openapi) ?? {},
+      components: this.formBodyComponents(referencedSerializers),
+      ajvOptions: this.getAjvOptions('requestBody'),
+      wrapBareValue: (value, schema) => {
+        const form = { value }
+        this.conformQueryArrayParamsToOpenapiShape(form, [
+          { name: 'value', schema: schema as OpenapiParameterResponse['schema'] },
+        ])
+        return form.value
+      },
+    })
+  }
+
+  /**
+   * The components of the OpenAPI document, and those of the serializers the
+   * request body itself references: those are missing from the document when
+   * the endpoint is not in it, and its form is converted all the same.
+   */
+  private formBodyComponents(referencedSerializers: SerializerArray): object {
+    const documentComponents = PsychicApp.getOrFail().getOpenapiFileOrFail(this.openapiName)?.components
+
+    const schemas = {}
+    serializersToSchemaObjects(
+      this.openapiEndpointRenderer['controllerClass'],
+      this.openapiEndpointRenderer['action'],
+      referencedSerializers,
+      {
+        openapiName: this.openapiName,
+        renderOpts: this.renderOpts,
+        alreadyExtractedDescendantSerializers: {},
+        renderedSchemasOpenapi: schemas,
+      },
+    )
+
+    return { ...documentComponents, schemas: { ...schemas, ...documentComponents?.schemas } }
   }
 
   /**
@@ -169,19 +289,20 @@ export default class OpenapiPayloadValidator {
    * // { int: 123, arr: ['456'] }
    * ```
    *
+   * A form sent to an endpoint that declares one is conformed by it too
+   * (see convertFormBody), since it is as ambiguous as a query string. A
+   * JSON body never is.
+   *
    * @param query - the provided query payload
    * @param queryOpenapiParameterResponses - the computed openapi parameter responses for this endpoint
    * @returns void
    */
   private conformQueryArrayParamsToOpenapiShape<T>(
     query: T,
-    queryOpenapiParameterResponses: OpenapiParameterResponse[],
+    queryOpenapiParameterResponses: Pick<OpenapiParameterResponse, 'name' | 'schema'>[],
   ): void {
     queryOpenapiParameterResponses.forEach(parameterResponse => {
-      const schemaType = (parameterResponse.schema as OpenapiSchemaArray).type
-      const isArray = schemaType === 'array' || (Array.isArray(schemaType) && schemaType.includes('array'))
-
-      if (isArray) {
+      if (isOpenapiArraySchema(parameterResponse.schema)) {
         const val = query[parameterResponse.name as keyof typeof query]
 
         if (val === '') {
@@ -455,7 +576,11 @@ export default class OpenapiPayloadValidator {
       // if headers or query, we want to levarage ajv type coercion,
       // so that a query or header parameter can have a type of i.e. number
       // or boolean without failing to coerce, since by default our
-      // ajv instance will be instantiated with coerceTypes=false
+      // ajv instance will be instantiated with coerceTypes=false.
+      // A request body is never coerced here: JSON says which type each
+      // value is, and a form is converted before it is validated (see
+      // convertFormBody), so an endpoint that takes both holds the two to
+      // the same schema with the same cached validator
       coerceTypes: target === 'headers' || target === 'query',
     }
   }
