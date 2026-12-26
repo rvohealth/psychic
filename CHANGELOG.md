@@ -1,3 +1,24 @@
+## 3.22.0
+
+- Add `psy.set('originCheck', …)`, off unless an app sets it. With it on, Psychic answers a request other than GET, HEAD or OPTIONS with a 403 when a browser sent it from an origin the app does not trust. The session cookie's `SameSite=Strict` stops other sites from sending it, but not another host of the same site: a page on `media.example.com` can post a form to `api.example.com` with the user's cookies, and CORS only keeps that page from reading the answer.
+
+  - Let through: a request from the app's own host; one from an origin the `cors` setting's `origin` names (a string, an array, or what a function returns for that request); and one with neither an `Origin` nor a `Sec-Fetch-Site` header, which is not from a browser (a webhook, a native app, `curl`). A `cors` `origin` that is absent or `'*'`, or a function that returns `'*'`, names no origin, so only the app's own host is let through, with CORS credentials on or off. `Origin: null` is never trusted.
+  - A request is refused before its body is parsed, so controller actions, `psy.use` middleware and after-routes mounts never see it. Middleware mounted with `psy.use('before-middleware', …)` or a `server:init:before-middleware` hook runs before the check and is not covered, and neither are websockets.
+  - `psy.set('originCheck', { exempt: ctx => boolean })` also turns it on, and lets through each request the function returns `true` for: a callback another site has the user's browser post, such as Sign in with Apple's. Any other value of the setting is refused by the types and at boot.
+  - **Existing apps:** an app that signs users in with cookies should add this to `conf/app.ts`:
+
+    ```ts
+    psy.set('originCheck', true)
+    ```
+
+    First check two things, since specs that send no `Origin` header will not show them. Every front end on another host must be in `psy.set('cors', { origin })`, even when a gateway or CDN adds its CORS headers. A sign-in callback that another site posts through the browser must be exempted; do not add the sign-in provider to the `cors` origins, which would let its pages read responses too:
+
+    ```ts
+    psy.set('originCheck', {
+      exempt: ctx => ctx.method === 'POST' && ctx.path === '/auth/apple/callback',
+    })
+    ```
+
 ## 3.21.0
 
 - **BREAKING:** requires `@rvoh/dream` 2.53.0; the peer dependency range is now `^2.53.0`.

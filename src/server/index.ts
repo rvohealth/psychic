@@ -15,6 +15,7 @@ import {
 import PsychicApp, { PsychicSslCredentials } from '../psychic-app/index.js'
 import PsychicRouter from '../router/index.js'
 import errorBoundaryMiddleware, { ERROR_LOGGING_DEPTH } from './helpers/errorBoundaryMiddleware.js'
+import originCheckMiddleware from './helpers/originCheckMiddleware.js'
 import startPsychicServer, {
   createPsychicHttpInstance,
   StartPsychicServerOptions,
@@ -85,6 +86,7 @@ export default class PsychicServer {
     this.koaApp.use(etag())
 
     this.initializeCors()
+    this.initializeOriginCheck()
     this.initializeJSON()
 
     try {
@@ -311,6 +313,12 @@ export default class PsychicServer {
     // only. Apps opt in to cross-origin by configuring cors explicitly.
     if (corsOptions === undefined) return
     this.koaApp.use(cors(corsOptions))
+  }
+
+  private initializeOriginCheck() {
+    const { originCheck, corsOptions } = PsychicApp.getOrFail()
+    if (originCheck === false) return
+    this.koaApp.use(originCheckMiddleware({ originCheck, corsOptions }))
   }
 
   private initializeJSON() {
