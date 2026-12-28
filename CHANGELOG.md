@@ -1,3 +1,57 @@
+## 3.22.0
+
+- Add `psy.set('originCheck', …)`, off unless an app sets it. With it on, Psychic answers a request other than GET, HEAD or OPTIONS with a 403 when a browser sent it from an origin the app does not trust. The session cookie's `SameSite=Strict` stops other sites from sending it, but not another host of the same site: a page on `media.example.com` can post a form to `api.example.com` with the user's cookies, and CORS only keeps that page from reading the answer.
+
+  - Let through: a request from the app's own host; one from an origin the `cors` setting's `origin` names (a string, an array, or what a function returns for that request); and one with neither an `Origin` nor a `Sec-Fetch-Site` header, which is not from a browser (a webhook, a native app, `curl`). A `cors` `origin` that is absent or `'*'`, or a function that returns `'*'`, names no origin, so only the app's own host is let through, with CORS credentials on or off. `Origin: null` is never trusted.
+  - Behind a proxy: when a browser sends no `Sec-Fetch-Site`, the host in its `Origin` is compared with the request's own. So the proxy must pass `Host` on unchanged, or send `X-Forwarded-Host` to an app with `koaApp.proxy` on. With `koaApp.proxy` on, the proxy must always set `X-Forwarded-Host` itself, replacing any value the client sent; otherwise a page on another host can name its own host there and be let through.
+  - A request is refused before its body is parsed, so controller actions, `psy.use` middleware and after-routes mounts never see it. Middleware mounted with `psy.use('before-middleware', …)` or a `server:init:before-middleware` hook runs before the check and is not covered, and neither are websockets.
+  - `psy.set('originCheck', { exempt: ctx => boolean })` also turns it on, and lets through each request the function returns `true` for: a callback another site has the user's browser post, such as Sign in with Apple's. Any other value of the setting is refused by the types and at boot.
+  - **Existing apps:** an app that signs users in with cookies should add this to `conf/app.ts`:
+
+    ```ts
+    psy.set('originCheck', true)
+    ```
+
+    First check two things, since specs that send no `Origin` header will not show them. Every front end on another host must be in `psy.set('cors', { origin })`, even when a gateway or CDN adds its CORS headers. A sign-in callback that another site posts through the browser must be exempted; do not add the sign-in provider to the `cors` origins, which would let its pages read responses too:
+
+    ```ts
+    psy.set('originCheck', {
+      exempt: ctx => ctx.method === 'POST' && ctx.path === '/auth/apple/callback',
+    })
+    ```
+
+- An endpoint can declare that it takes a form, with `contentType` in its `@OpenAPI` `requestBody`: `'application/json'` (what it takes when it says nothing, so writing it changes nothing), `'application/x-www-form-urlencoded'`, or a list of both. It works beside a hand-written body and a model-derived one (`{ contentType, params: [...] }`).
+
+  ```ts
+  @OpenAPI({
+    status: 204,
+    requestBody: {
+      contentType: 'application/x-www-form-urlencoded',
+      type: 'object',
+      required: ['From'],
+      properties: { From: 'string', Body: 'string', NumMedia: 'integer' },
+    },
+  })
+  ```
+
+  - A form sent to such an endpoint is parsed even when `psy.set('json', { enableTypes: ['json'] })` leaves forms out, within that setting's `formLimit`.
+  - Each value of the form, all of which are text, is converted to its declared type, whether or not the endpoint validates its request body: `NumMedia=2` arrives in params as the number 2, `amenities=wifi` for a declared array as `['wifi']`, and `amenities=` as `[]`, also where the array is nullable. Any other empty value is null for a type that takes null and not an empty string, such as a nullable date, enum or integer; a plain nullable string stays `''`. Under `anyOf` or `oneOf`, a value is converted as the branch it fits declares, and stays text where a branch takes it as text. A value that does not fit, such as a space or `0x10` for a number, gets a 400 where the endpoint validates its request body, and otherwise stays text. JSON is never converted, on an endpoint that takes both either. `ctx.request.rawBody` holds the form as it was sent, for checking a webhook's signature.
+  - JSON sent to an endpoint that declares only a form gets a 415, whose `Accept` header names the form.
+  - The OpenAPI document gives the request body under each declared content type, with `required: true` where its schema refuses an empty object, as for JSON.
+  - Any other `contentType` is refused by the types, and at boot for every routed action, one whose controller is in no OpenAPI document included. So is a form body whose schema does not compile, such as one that references a component the app does not declare.
+  - A list of more than 20 items in a form is parsed as an object, so it gets a 400 where the endpoint validates. Take a longer list as JSON.
+  - A dot in a form field's name nests: the parser reads `hub.mode=subscribe` as `hub[mode]=subscribe`. Declare the field as `hub: { type: 'object', properties: { mode: 'string' } }`; one declared as `'hub.mode'` never arrives.
+
+- Add `psy.set('refuseUndeclaredForms', true)`, off unless an app sets it. With it on, a form sent to a controller action that does not declare one, an action with no `@OpenAPI` included, gets a 415 before it is parsed. A form is the one kind of body that any page can post with its fields in params without the browser asking the app first. Not covered: Koa middleware, mounted or given to a route; multipart forms and raw text, which Psychic does not parse; and a post with an empty body. The setting does not replace `originCheck`, which refuses all of these from an origin the app does not trust.
+
+  - **Existing apps:** nothing changes until an app declares a form or turns the setting on. An app whose front end sends JSON should add this to `conf/app.ts`:
+
+    ```ts
+    psy.set('refuseUndeclaredForms', true)
+    ```
+
+    First find each action that is sent a form, such as a webhook or a sign-in callback that another site posts through the browser, and give it a `contentType` in its `@OpenAPI` `requestBody`; until it has one, its forms get a 415. Add `'application/json'` to the list if it is sent JSON too. A callback the browser posts needs both this and `originCheck`'s `exempt`.
+
 ## 3.21.0
 
 - **BREAKING:** requires `@rvoh/dream` 2.53.0; the peer dependency range is now `^2.53.0`.

@@ -119,12 +119,28 @@ export function createValidator<T = unknown>(
   schema: JSONSchemaType<T> | object,
   options: ValidateOpenapiSchemaOptions = {},
 ): ValidateFunction<T> {
+  return createSchemaCompiler(options)(schema) as ValidateFunction<T>
+}
+
+/**
+ * @internal
+ *
+ * What `createValidator` compiles a schema with, for a caller with many
+ * schemas to compile under the same options: they share one AJV instance,
+ * which costs far more to build than a small schema does to compile.
+ *
+ * @param options - Validation options
+ * @returns A function that turns a JSON Schema into a validator function
+ */
+export function createSchemaCompiler(
+  options: ValidateOpenapiSchemaOptions = {},
+): (schema: object) => ValidateFunction {
   const { init, ...ajvOptions } = options
   const ajv = DreamApp.system.createOpenapiAjv(ajvOptions)
 
   init?.(ajv)
 
-  return ajv.compile(schema) as ValidateFunction<T>
+  return schema => ajv.compile(schema)
 }
 
 /**

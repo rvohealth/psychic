@@ -116,14 +116,21 @@ Rely on the types alone only when a declaration that slips past them is
 harmless or fails closed, for example an unknown name that is ignored so that
 nothing extra is accepted.
 
-## Single Values Become Arrays Only in Query Strings
+## Single Values Become Arrays Only in Query Strings and Declared Forms
 
 A single value given for an array parameter becomes a one-element array in
-exactly two places:
+exactly three places:
 
 - **`conformQueryArrayParamsToOpenapiShape`**, for a query parameter whose
   OpenAPI schema is an array, on an endpoint that validates its query. This
   covers clients, such as iOS, that send `tags=red` instead of `tags[]=red`.
+- **A form sent to an endpoint that declares one** (the `contentType` of its
+  `@OpenAPI` `requestBody`), for a top-level body property whose OpenAPI schema
+  is an array, whether or not the endpoint validates its body. The form
+  converter (`formBodyConverter.ts`) calls the same
+  `conformQueryArrayParamsToOpenapiShape`, for text values only: the parser
+  turns a list of more than 20 items into an object, which must not pass for a
+  list of one.
 - **An explicit `castParam` or `Params.cast` with an array type** (`'string[]'`,
   `'integer[]'` and so on), which names the array type for that one parameter.
 
@@ -133,9 +140,12 @@ column, for a column or attribute whose `@deco.JSON`, `@deco.Virtual` or
 `@deco.Encrypted` shape is an array, or for a `Params.for` call with
 `array: true` is rejected with a 400.
 
-The reason: a request body can tell a single value from a one-element array, so
-converting one there hides a client bug. Only a query string is ambiguous. Do
-not add single-value conversion anywhere else to make a request pass.
+The reason: JSON can tell a single value from a one-element array, so
+converting one there hides a client bug. Only a query string and a form are
+ambiguous: a form with one box checked sends `amenities=wifi`. A form sent to an
+endpoint that does not declare one is not converted, since nothing says that a
+form was expected there. Do not add single-value conversion anywhere else to
+make a request pass.
 
 ## Specs Read Real Declarations From the Test-App
 

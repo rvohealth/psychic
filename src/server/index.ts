@@ -15,6 +15,9 @@ import {
 import PsychicApp, { PsychicSslCredentials } from '../psychic-app/index.js'
 import PsychicRouter from '../router/index.js'
 import errorBoundaryMiddleware, { ERROR_LOGGING_DEPTH } from './helpers/errorBoundaryMiddleware.js'
+import originCheckMiddleware from './helpers/originCheckMiddleware.js'
+import requestBodyMiddleware from './helpers/requestBodyMiddleware.js'
+import { formTypes, recordDetectedJson } from './helpers/requestBodyType.js'
 import startPsychicServer, {
   createPsychicHttpInstance,
   StartPsychicServerOptions,
@@ -34,6 +37,7 @@ export default class PsychicServer {
   public koaApp: Koa
   public httpServer: Server
   private booted = false
+  private router: PsychicRouter | undefined
   constructor() {
     this.buildApp()
   }
@@ -85,6 +89,7 @@ export default class PsychicServer {
     this.koaApp.use(etag())
 
     this.initializeCors()
+    this.initializeOriginCheck()
     this.initializeJSON()
 
     try {
@@ -313,6 +318,12 @@ export default class PsychicServer {
     this.koaApp.use(cors(corsOptions))
   }
 
+  private initializeOriginCheck() {
+    const { originCheck, corsOptions } = PsychicApp.getOrFail()
+    if (originCheck === false) return
+    this.koaApp.use(originCheckMiddleware({ originCheck, corsOptions }))
+  }
+
   private initializeJSON() {
     // the body parser's own errors (e.g. a 400 for malformed JSON, or its
     // failure to decompress a body that is not valid gzip, deflate or br
@@ -320,13 +331,35 @@ export default class PsychicServer {
     // responses; an error from the app's own detectJSON or onError callback
     // is not. An app that never calls psy.set('json', …) leaves jsonOptions
     // undefined, and gets the body parser's own defaults
-    const jsonOptions = excludeBodyParserCallbackErrors(PsychicApp.getOrFail().jsonOptions ?? {})
-    this.koaApp.use(markBodyParserErrors(bodyParser(jsonOptions)))
+    const { jsonOptions: appOptions, refuseUndeclaredForms } = PsychicApp.getOrFail()
+    const jsonOptions = excludeBodyParserCallbackErrors(appOptions ?? {})
+
+    this.koaApp.use(
+      requestBodyMiddleware({
+        appParser: markBodyParserErrors(bodyParser(recordDetectedJson(jsonOptions))),
+        // the app's own options, limits included, but always reading a form
+        // as one. The body parser puts the app's extendTypes in place of its
+        // own types, first for first, so the standard form type is given
+        // along with them
+        formParser: markBodyParserErrors(
+          bodyParser({
+            ...jsonOptions,
+            enableTypes: ['form'],
+            extendTypes: { ...jsonOptions.extendTypes, form: formTypes() },
+            detectJSON: () => false,
+          }),
+        ),
+        refuseUndeclaredForms,
+        // the routes are built after this is mounted, but before any request
+        controllerActionRouteFor: ctx => this.router?.controllerActionRouteFor(ctx),
+      }),
+    )
   }
 
   private async buildRoutes() {
     const r = new PsychicRouter(this.koaApp)
     await PsychicApp.getOrFail().routesCb(r)
     r.commit()
+    this.router = r
   }
 }

@@ -819,6 +819,39 @@ describe('OpenapiAppRenderer', () => {
       })
     })
 
+    context('requestBody.contentType', () => {
+      function requestBodyFor(path: string) {
+        return OpenapiAppRenderer.toObject().default!.paths[`/form-body-tests/${path}`]!.post.requestBody
+      }
+      const contentTypes = (path: string) => Object.keys(requestBodyFor(path).content!)
+
+      it('is the content type the document gives the body', () => {
+        expect(contentTypes('form')).toEqual(['application/x-www-form-urlencoded'])
+        expect(contentTypes('model-form')).toEqual(['application/x-www-form-urlencoded'])
+        expect(contentTypes('serializer-form')).toEqual(['application/x-www-form-urlencoded'])
+        expect(contentTypes('json')).toEqual(['application/json'])
+      })
+
+      it('gives one schema under each content type of a list', () => {
+        const content = requestBodyFor('form-or-json').content as Record<string, object>
+        expect(Object.keys(content)).toEqual(['application/json', 'application/x-www-form-urlencoded'])
+        expect(content['application/x-www-form-urlencoded']).toEqual(content['application/json'])
+      })
+
+      it('gives a form whose fields the endpoint does not describe as an object', () => {
+        expect(requestBodyFor('undescribed-form')).toEqual({
+          content: { 'application/x-www-form-urlencoded': { schema: { type: 'object' } } },
+        })
+      })
+
+      it('marks a form required when its schema rejects an empty object, as it does JSON', () => {
+        expect(requestBodyFor('form').required).toBe(true)
+        expect(requestBodyFor('serializer-form').required).toBe(true)
+        expect(requestBodyFor('model-form')).not.toHaveProperty('required')
+        expect(requestBodyFor('form-or-json')).not.toHaveProperty('required')
+      })
+    })
+
     context('a requestBody that references a serializer no response uses', () => {
       it('emits the serializer’s component, so the requestBody $ref resolves', () => {
         const openapi = OpenapiAppRenderer.toObject().default!

@@ -970,6 +970,1005 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/form-body-conversion-tests/fields": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        count?: number;
+                        price?: number;
+                        nullableCount?: number | null;
+                        ids?: number[];
+                        textOrInteger?: string | number;
+                        integerOrText?: number | string;
+                        booleanOrText?: boolean | string;
+                        integerOrAuto?: number | "auto";
+                        tagsOrNull?: string[] | null;
+                        nullableObject?: {
+                            count?: number;
+                            price?: number;
+                        } | null;
+                        oneOfNumberedFirst?: {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        } | {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        };
+                        oneOfLetteredFirst?: {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        };
+                        anyOfNumberedFirst?: {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        } | {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        };
+                        anyOfLetteredFirst?: {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        };
+                        overlapping?: {
+                            note?: string;
+                        } | {
+                            count?: number;
+                        } | {
+                            active?: boolean;
+                        };
+                        union?: null | {
+                            inner?: {
+                                /** @enum {string} */
+                                kind: "numbered";
+                                code?: number;
+                                value?: string;
+                                count?: number;
+                            } | {
+                                code?: string;
+                                /** @enum {string} */
+                                kind: "lettered";
+                                value?: string[];
+                                count?: number;
+                                slug?: string;
+                            };
+                        };
+                        nullableText?: string | null;
+                        nullableTextWithMinLength?: string | null;
+                        /** @enum {string|null} */
+                        nullableEnum?: "a" | "b" | null;
+                        /** @enum {string|null} */
+                        nullableEnumWithBlank?: "" | "a" | null;
+                        /** Format: date */
+                        nullableDate?: string | null;
+                        /** Format: date-time */
+                        nullableDateTime?: string | null;
+                        /** Format: bigint */
+                        nullableBigint?: string | number | bigint | null;
+                        /** Format: decimal */
+                        nullableDecimal?: number | null;
+                        /** Format: date */
+                        date?: string;
+                        slug?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-conversion-tests/fields-without-validation": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        count?: number;
+                        price?: number;
+                        nullableCount?: number | null;
+                        ids?: number[];
+                        textOrInteger?: string | number;
+                        integerOrText?: number | string;
+                        booleanOrText?: boolean | string;
+                        integerOrAuto?: number | "auto";
+                        tagsOrNull?: string[] | null;
+                        nullableObject?: {
+                            count?: number;
+                            price?: number;
+                        } | null;
+                        oneOfNumberedFirst?: {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        } | {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        };
+                        oneOfLetteredFirst?: {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        };
+                        anyOfNumberedFirst?: {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        } | {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        };
+                        anyOfLetteredFirst?: {
+                            code?: string;
+                            /** @enum {string} */
+                            kind: "lettered";
+                            value?: string[];
+                            count?: number;
+                            slug?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "numbered";
+                            code?: number;
+                            value?: string;
+                            count?: number;
+                        };
+                        overlapping?: {
+                            note?: string;
+                        } | {
+                            count?: number;
+                        } | {
+                            active?: boolean;
+                        };
+                        union?: null | {
+                            inner?: {
+                                /** @enum {string} */
+                                kind: "numbered";
+                                code?: number;
+                                value?: string;
+                                count?: number;
+                            } | {
+                                code?: string;
+                                /** @enum {string} */
+                                kind: "lettered";
+                                value?: string[];
+                                count?: number;
+                                slug?: string;
+                            };
+                        };
+                        nullableText?: string | null;
+                        nullableTextWithMinLength?: string | null;
+                        /** @enum {string|null} */
+                        nullableEnum?: "a" | "b" | null;
+                        /** @enum {string|null} */
+                        nullableEnumWithBlank?: "" | "a" | null;
+                        /** Format: date */
+                        nullableDate?: string | null;
+                        /** Format: date-time */
+                        nullableDateTime?: string | null;
+                        /** Format: bigint */
+                        nullableBigint?: string | number | bigint | null;
+                        /** Format: decimal */
+                        nullableDecimal?: number | null;
+                        /** Format: date */
+                        date?: string;
+                        slug?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-conversion-tests/model-form": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        /** Format: bigint */
+                        collarCount?: string | number | bigint | null;
+                        /** Format: date-time */
+                        lastSeenAt?: string | null;
+                        name?: string | null;
+                        /** @enum {string|null} */
+                        species?: "cat" | "noncat" | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-conversion-tests/variants": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        /** @enum {string} */
+                        kind: "numbered";
+                        code?: number;
+                        value?: string;
+                        count?: number;
+                    } | {
+                        code?: string;
+                        /** @enum {string} */
+                        kind: "lettered";
+                        value?: string[];
+                        count?: number;
+                        slug?: string;
+                    };
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "numbered";
+                        code?: number;
+                        value?: string;
+                        count?: number;
+                    } | {
+                        code?: string;
+                        /** @enum {string} */
+                        kind: "lettered";
+                        value?: string[];
+                        count?: number;
+                        slug?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-conversion-tests/variants-without-validation": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        /** @enum {string} */
+                        kind: "numbered";
+                        code?: number;
+                        value?: string;
+                        count?: number;
+                    } | {
+                        code?: string;
+                        /** @enum {string} */
+                        kind: "lettered";
+                        value?: string[];
+                        count?: number;
+                        slug?: string;
+                    };
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "numbered";
+                        code?: number;
+                        value?: string;
+                        count?: number;
+                    } | {
+                        code?: string;
+                        /** @enum {string} */
+                        kind: "lettered";
+                        value?: string[];
+                        count?: number;
+                        slug?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/form": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        count: number;
+                        price?: number;
+                        active?: boolean;
+                        /** @enum {string} */
+                        size?: "1" | "2";
+                        note?: string;
+                        nullableCount?: number | null;
+                        code?: number | string;
+                        limit?: number | null;
+                        optIn?: boolean | null;
+                        amenities?: string[];
+                        ids?: number[];
+                        nested?: {
+                            count?: number;
+                        };
+                        items?: {
+                            quantity?: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/form-or-json": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        count?: number;
+                        price?: number;
+                        active?: boolean;
+                        /** @enum {string} */
+                        size?: "1" | "2";
+                        note?: string;
+                        nullableCount?: number | null;
+                        code?: number | string;
+                        limit?: number | null;
+                        optIn?: boolean | null;
+                        amenities?: string[];
+                        ids?: number[];
+                        nested?: {
+                            count?: number;
+                        };
+                        items?: {
+                            quantity?: number;
+                        }[];
+                    };
+                    "application/x-www-form-urlencoded": {
+                        count?: number;
+                        price?: number;
+                        active?: boolean;
+                        /** @enum {string} */
+                        size?: "1" | "2";
+                        note?: string;
+                        nullableCount?: number | null;
+                        code?: number | string;
+                        limit?: number | null;
+                        optIn?: boolean | null;
+                        amenities?: string[];
+                        ids?: number[];
+                        nested?: {
+                            count?: number;
+                        };
+                        items?: {
+                            quantity?: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/form-without-validation": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        count: number;
+                        price?: number;
+                        active?: boolean;
+                        /** @enum {string} */
+                        size?: "1" | "2";
+                        note?: string;
+                        nullableCount?: number | null;
+                        code?: number | string;
+                        limit?: number | null;
+                        optIn?: boolean | null;
+                        amenities?: string[];
+                        ids?: number[];
+                        nested?: {
+                            count?: number;
+                        };
+                        items?: {
+                            quantity?: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/json": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        count?: number;
+                        price?: number;
+                        active?: boolean;
+                        /** @enum {string} */
+                        size?: "1" | "2";
+                        note?: string;
+                        nullableCount?: number | null;
+                        code?: number | string;
+                        limit?: number | null;
+                        optIn?: boolean | null;
+                        amenities?: string[];
+                        ids?: number[];
+                        nested?: {
+                            count?: number;
+                        };
+                        items?: {
+                            quantity?: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/model-form": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        collarCountInt?: number | null;
+                        favoriteTreats?: ("efishy feesh" | "snick snowcks")[] | null;
+                        likesWalks?: boolean | null;
+                        name?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/serializer-form": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/x-www-form-urlencoded": components["schemas"]["ArrayField"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/form-body-tests/undescribed-form": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description custom header */
+                "custom-header"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description custom header */
+                    "custom-header"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                418: components["responses"]["CustomResponse"];
+                490: components["responses"]["CustomResponse"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/greeter/justforspecs": {
         parameters: {
             query?: never;
@@ -4178,6 +5177,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ArrayField: {
+            amenities: string[];
+            count?: number;
+        };
         BalloonLatex: {
             /** @enum {string|null} */
             color: "blue" | "green" | "red" | null;

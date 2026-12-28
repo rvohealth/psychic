@@ -30,6 +30,7 @@ import { cloneDeepSafe, compact, intersection, sortBy } from '@rvoh/dream/utils'
 import PsychicController from '../controller/index.js'
 import { HttpStatusCode, HttpStatusCodeNumber } from '../error/http/status-codes.js'
 import OpenApiFailedToLookupSerializerForEndpoint from '../error/openapi/FailedToLookupSerializerForEndpoint.js'
+import InvalidRequestBodyContentType from '../error/openapi/InvalidRequestBodyContentType.js'
 import NonSerializerDerivedInOpenapiEndpointRenderer from '../error/openapi/NonSerializerDerivedInOpenapiEndpointRenderer.js'
 import NonSerializerDerivedInToSchemaObjects from '../error/openapi/NonSerializerDerivedInToSchemaObjects.js'
 import OpenApiSerializerForEndpointNotAFunction from '../error/openapi/SerializerForEndpointNotAFunction.js'
@@ -97,6 +98,7 @@ export default class OpenapiEndpointRenderer<
   >['serializerKey']
   private pathParams: OpenapiEndpointRendererOpts['pathParams']
   private requestBody: OpenapiEndpointRendererOpts<DreamsOrSerializersOrViewModels, ForOption>['requestBody']
+  private _requestBodyContentTypes: readonly OpenapiRequestBodyContentType[]
   private headers: OpenapiEndpointRendererOpts['headers']
   private query: OpenapiEndpointRendererOpts['query']
   private status: OpenapiEndpointRendererOpts['status']
@@ -152,7 +154,9 @@ export default class OpenapiEndpointRenderer<
       fastJsonStringify,
     }: OpenapiEndpointRendererOpts<DreamsOrSerializersOrViewModels, ForOption> = {},
   ) {
-    this.requestBody = requestBody
+    const { contentTypes, shape } = splitRequestBodyContentType(requestBody)
+    this._requestBodyContentTypes = contentTypes
+    this.requestBody = shape
     this.headers = headers
     this.many = many
     this.paginate = paginate
@@ -594,6 +598,36 @@ export default class OpenapiEndpointRenderer<
   /**
    * @internal
    *
+   * The content types this endpoint's request body takes: what its
+   * `requestBody` option declares in `contentType`, and JSON when it
+   * declares none.
+   */
+  public get requestBodyContentTypes(): readonly OpenapiRequestBodyContentType[] {
+    return this._requestBodyContentTypes
+  }
+
+  /**
+   * @internal
+   *
+   * Throws when `requestBody.contentType` holds anything Psychic does
+   * not take (see `OpenapiRequestBodyContentTypeOption`). The types
+   * refuse it first; PsychicApp.init calls this for every routed action,
+   * for a declaration that got past them.
+   */
+  public validateRequestBodyContentTypeOrFail(): void {
+    const contentTypes: readonly unknown[] = this.requestBodyContentTypes
+    const valid =
+      contentTypes.length > 0 &&
+      contentTypes.every(contentType =>
+        (OPENAPI_REQUEST_BODY_CONTENT_TYPES as readonly unknown[]).includes(contentType),
+      )
+
+    if (!valid) throw new InvalidRequestBodyContentType(this.controllerClass, this.action, contentTypes)
+  }
+
+  /**
+   * @internal
+   *
    * Generates the requestBody portion of the endpoint, along with the
    * serializers its schema references (e.g. `{ $serializer: X }`), so
    * that their components are emitted the same way a response's are
@@ -615,10 +649,50 @@ export default class OpenapiEndpointRenderer<
     if (!httpMethodsThatAllowBody.includes(method))
       return { referencedSerializers: [], openapi: this.defaultRequestBody() }
 
-    if (this.shouldAutogenerateBody()) {
-      return this.generateRequestBodyForModel({ openapiName, renderOpts })
-    }
+    return this.requestBodyShape({ openapiName, renderOpts })
+  }
 
+  /**
+   * @internal
+   *
+   * What computedRequestBody renders for an endpoint whose method
+   * takes a body.
+   */
+  private requestBodyShape(opts: {
+    openapiName: string
+    renderOpts: OpenapiRenderOpts
+  }): ReferencedSerializersAndOpenapiRequestBody {
+    const results = this.shouldAutogenerateBody()
+      ? this.generateRequestBodyForModel(opts)
+      : this.handWrittenRequestBody(opts)
+
+    // an endpoint that takes a form but describes no fields still takes one,
+    // and the document has to say so
+    if (!results.openapi && this.requestBodyContentTypes.includes(FORM_CONTENT_TYPE))
+      return { ...results, openapi: this.requestBodyContent({ type: 'object' }) }
+
+    return results
+  }
+
+  /**
+   * @internal
+   *
+   * The rendered request body: one schema, under each content type the
+   * endpoint takes. `requestBodySchema` reads it back.
+   */
+  private requestBodyContent(schema: OpenapiSchemaBody): OpenapiRequestBody {
+    return {
+      content: Object.fromEntries(
+        this.requestBodyContentTypes.map(contentType => [contentType, { schema }]),
+      ) as NonNullable<OpenapiRequestBody['content']>,
+    }
+  }
+
+  private handWrittenRequestBody({
+    renderOpts,
+  }: {
+    renderOpts: OpenapiRenderOpts
+  }): ReferencedSerializersAndOpenapiRequestBody {
     const results = new OpenapiSegmentExpander(this.requestBody as OpenapiSchemaBodyShorthand, {
       renderOpts,
       target: 'request',
@@ -640,17 +714,11 @@ export default class OpenapiEndpointRenderer<
 
     return {
       referencedSerializers: results.referencedSerializers,
-      openapi: {
-        content: {
-          'application/json': {
-            schema,
-          },
-        },
-      },
+      openapi: this.requestBodyContent(schema),
     }
   }
 
-  private defaultRequestBody(): OpenapiContent | undefined {
+  private defaultRequestBody(): OpenapiRequestBody | undefined {
     const bodyPaginationPageParam = (this.paginate as { body: string })?.body
     const bodyCursorPaginationParam =
       (this.cursorPaginate as { body: string })?.body ?? (this.scrollPaginate as { body: string })?.body
@@ -666,13 +734,7 @@ export default class OpenapiEndpointRenderer<
       schema = safelyAttachCursorPaginationParamToRequestBodySegment(bodyCursorPaginationParam, schema)
     }
 
-    return {
-      content: {
-        'application/json': {
-          schema: schema!,
-        },
-      },
-    }
+    return this.requestBodyContent(schema!)
   }
 
   /**
@@ -769,13 +831,7 @@ export default class OpenapiEndpointRenderer<
 
     return {
       referencedSerializers: results.referencedSerializers,
-      openapi: {
-        content: {
-          'application/json': {
-            schema: processedSchema,
-          },
-        },
-      },
+      openapi: this.requestBodyContent(processedSchema),
     }
   }
 
@@ -1415,10 +1471,88 @@ export interface OpenapiEndpointRendererOpts<
    *    }
    *  })
    * ```
+   *
+   * The body is JSON unless `contentType` says otherwise. For a form,
+   * such as the one Twilio posts to a webhook:
+   *
+   * ```ts
+   * \@OpenAPI({
+   *    status: 204,
+   *    requestBody: {
+   *      contentType: 'application/x-www-form-urlencoded',
+   *      type: 'object',
+   *      required: ['From'],
+   *      properties: {
+   *        From: 'string',
+   *        Body: 'string',
+   *        NumMedia: 'integer',
+   *      }
+   *    }
+   *  })
+   * ```
    */
   requestBody?:
-    | OpenapiSchemaRequestBodyShorthandWithFor
-    | OpenapiSchemaRequestBodyForOption<I, ForOption>
+    | ((OpenapiSchemaRequestBodyShorthandWithFor | OpenapiSchemaRequestBodyForOption<I, ForOption>) & {
+        /**
+         * What the endpoint takes: `'application/json'`, which is what it
+         * takes when this is left out, `'application/x-www-form-urlencoded'`
+         * (a form), or a list of both. The OpenAPI document says the same.
+         *
+         * It works beside either way of describing the body: written out, or
+         * taken from a model (`{ contentType, params: ['name'] }`).
+         *
+         * ### An endpoint that takes a form
+         *
+         * - The form is parsed even in an app whose `psy.set('json', …)`
+         *   leaves forms out of `enableTypes`, up to that setting's
+         *   `formLimit`.
+         * - Everything in a form is text, so each value is converted to the
+         *   type declared for it: `NumMedia=2` arrives in params as the
+         *   number 2, as it would from JSON. A value that does not fit is
+         *   answered with a 400 when the endpoint validates its request body;
+         *   when it does not, the value stays text and the others are still
+         *   converted. A number is written in plain decimal: a space and
+         *   `0x10` do not fit.
+         * - An empty value is null for a type that takes null, such as a
+         *   nullable date or enum, unless the type takes an empty string too:
+         *   for `['string', 'null']` it stays `''`.
+         * - Under `anyOf` or `oneOf`, a value is converted as the branch it
+         *   fits declares, and stays text where a branch takes it as text.
+         * - One value for a declared array becomes a one-item array, since a
+         *   form sends one checked box as `amenities=wifi`; `amenities=`
+         *   becomes an empty one, also where the array is nullable. This is for
+         *   the body's own properties: an array inside a nested object needs
+         *   `pet[treats][]=fish`.
+         * - JSON is answered with a 415, unless the list names it too. JSON is
+         *   never converted, on an endpoint that takes both either.
+         *
+         * Declare a list of more than 20 items as JSON instead: the form
+         * parser turns a longer one into an object, which does not fit a
+         * declared array.
+         *
+         * A dot in a field's name nests: the form parser reads
+         * `hub.mode=subscribe` as `hub[mode]=subscribe`. Declare the field as
+         * `hub: { type: 'object', properties: { mode: 'string' } }`. One
+         * declared as `'hub.mode'` never arrives.
+         *
+         * ### Checking a webhook's signature
+         *
+         * `this.ctx.request.rawBody` is the body as it was sent. Compute the
+         * signature from it, not from params, whose values are converted
+         * (`007` becomes 7).
+         *
+         * ### What this does not cover
+         *
+         * It describes controller actions. A Koa middleware, mounted or given
+         * to a route, has no declaration, and gets what the `json` setting's
+         * `enableTypes` parses. Multipart forms and raw text are not parsed by
+         * Psychic, and are neither refused nor converted here.
+         *
+         * To refuse a form sent to an endpoint that does not declare one, see
+         * `PsychicApp#refuseUndeclaredForms`.
+         */
+        contentType?: OpenapiRequestBodyContentTypeOption
+      })
     | null
 
   /**
@@ -2292,10 +2426,65 @@ export interface OpenapiMethodBody {
  * The `requestBody` of an operation in the rendered OpenAPI document.
  * `required` is `true` when the body's schema rejects an empty object,
  * since Psychic reads a request sent without a body as `{}`; it is left
- * out otherwise.
+ * out otherwise. Every content type the endpoint takes holds the same
+ * schema.
  */
 export type OpenapiRequestBody = OpenapiContent & {
+  // as for a response, the types say JSON is there even where only another
+  // content type is declared
+  content?: { [FORM_CONTENT_TYPE]?: { schema: OpenapiContentSchema } }
   required?: boolean
+}
+
+const JSON_CONTENT_TYPE = 'application/json'
+const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded'
+const OPENAPI_REQUEST_BODY_CONTENT_TYPES = [JSON_CONTENT_TYPE, FORM_CONTENT_TYPE] as const
+
+/**
+ * A content type a controller action can take a request body in.
+ */
+export type OpenapiRequestBodyContentType = (typeof OPENAPI_REQUEST_BODY_CONTENT_TYPES)[number]
+
+/**
+ * The `contentType` of the `requestBody` option accepted by the
+ * `@OpenAPI` decorator: one content type, or a list of them.
+ */
+export type OpenapiRequestBodyContentTypeOption =
+  | OpenapiRequestBodyContentType
+  | readonly [OpenapiRequestBodyContentType, ...OpenapiRequestBodyContentType[]]
+
+/**
+ * @internal
+ *
+ * The schema of a rendered request body, which is the same under each of
+ * its content types.
+ */
+export function requestBodySchema(
+  requestBody: OpenapiRequestBody | undefined,
+): OpenapiContentSchema | undefined {
+  return Object.values(requestBody?.content ?? {})[0]?.schema
+}
+
+/**
+ * @internal
+ *
+ * Separates `contentType` from the rest of a `requestBody` option, which
+ * describes the body's shape and is rendered as if `contentType` were not
+ * there. A `requestBody` with nothing else in it describes no shape, like
+ * one that is left out.
+ */
+function splitRequestBodyContentType<RequestBody extends object | null | undefined>(
+  requestBody: RequestBody,
+): { contentTypes: readonly OpenapiRequestBodyContentType[]; shape: RequestBody | undefined } {
+  const { contentType, ...shape } = (requestBody ?? {}) as {
+    contentType?: OpenapiRequestBodyContentTypeOption
+  }
+  if (contentType === undefined) return { contentTypes: [JSON_CONTENT_TYPE], shape: requestBody }
+
+  return {
+    contentTypes: [contentType].flat(),
+    shape: Object.keys(shape).length ? (shape as RequestBody) : undefined,
+  }
 }
 
 /**
@@ -2338,22 +2527,24 @@ export interface OpenapiResponses {
 export type OpenapiContent = {
   content?: {
     [format in OpenapiFormats]: {
-      schema:
-        | {
-            type: OpenapiAllTypes
-            properties?: OpenapiSchemaProperties
-            required?: string[]
-          }
-        | OpenapiSchemaObject
-        | OpenapiSchemaArray
-        | OpenapiSchemaExpressionRef
-        | OpenapiSchemaExpressionAnyOf
-        | OpenapiSchemaExpressionAllOf
-        | OpenapiSchemaExpressionOneOf
+      schema: OpenapiContentSchema
     }
   }
   description?: string
 }
+
+export type OpenapiContentSchema =
+  | {
+      type: OpenapiAllTypes
+      properties?: OpenapiSchemaProperties
+      required?: string[]
+    }
+  | OpenapiSchemaObject
+  | OpenapiSchemaArray
+  | OpenapiSchemaExpressionRef
+  | OpenapiSchemaExpressionAnyOf
+  | OpenapiSchemaExpressionAllOf
+  | OpenapiSchemaExpressionOneOf
 
 // used to establish scopes for oauth2
 export type OpenapiSecurity = Record<string, string[]>[]
@@ -2592,5 +2783,5 @@ export interface ReferencedSerializersAndOpenapiContent {
 
 interface ReferencedSerializersAndOpenapiRequestBody {
   referencedSerializers: SerializerArray
-  openapi: OpenapiContent | undefined
+  openapi: OpenapiRequestBody | undefined
 }

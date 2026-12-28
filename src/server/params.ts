@@ -25,6 +25,7 @@ import ParamValidationError from '../error/controller/ParamValidationError.js'
 import ParamValidationErrors from '../error/controller/ParamValidationErrors.js'
 import alternateParamName from '../helpers/alternateParamName.js'
 import isArrayParamName from '../helpers/isArrayParamName.js'
+import decimalNumber from '../helpers/decimalNumber.js'
 import isObject from '../helpers/isObject.js'
 import isUuid from '../helpers/isUuid.js'
 import { validateObject } from '../helpers/validateOpenApiSchema.js'
@@ -126,9 +127,9 @@ export default class Params {
       // A value that is not an array of objects (a single object, a string,
       // an object with numeric keys, an element that is null, a primitive or
       // an array) is a client error. A single value is never wrapped into an
-      // array: single-value query arrays are conformed to arrays upstream in
-      // conformQueryArrayParamsToOpenapiShape, so this is not the place to
-      // coerce.
+      // array: single values in the query, or in a declared form, are
+      // conformed to arrays upstream in conformQueryArrayParamsToOpenapiShape,
+      // so this is not the place to coerce.
       if (!Array.isArray(params) || !params.every(isObject))
         throw new ParamValidationErrors({
           [forOpts.key || 'params']: ['expected an array of objects'],
@@ -206,9 +207,10 @@ export default class Params {
             returnObj[columnName as keyof typeof returnObj] = null
           } else if (columnMetadata.isArray) {
             // Any other non-array is a real error rather than something to
-            // coerce: single-value query arrays are conformed to arrays
-            // upstream in conformQueryArrayParamsToOpenapiShape, and `null`
-            // is accepted above only when the column allows null.
+            // coerce: single values in the query, or in a declared form, are
+            // conformed to arrays upstream in
+            // conformQueryArrayParamsToOpenapiShape, and `null` is accepted
+            // above only when the column allows null.
             if (!Array.isArray(paramValue))
               throw new ParamValidationError(columnName.toString(), ['expected an array of enum values'])
 
@@ -455,11 +457,6 @@ export default class Params {
     }
 
     const integerRegexp = /^-?\d+$/
-    // Plain decimal numeric string: optional sign, digits with an optional
-    // fractional part (or a bare fractional part), and an optional decimal
-    // exponent. Deliberately excludes hex/octal/binary literals and the
-    // "Infinity"/"NaN" keywords that `Number()` would otherwise accept.
-    const decimalNumberRegexp = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/
     switch (expectedType) {
       case 'string':
         if (typeof paramValue !== 'string')
@@ -578,12 +575,8 @@ export default class Params {
           return paramValue as ReturnType
         }
         if (typeof paramValue === 'string') {
-          // Require a plain decimal numeric string and a finite result. This
-          // rejects hex/octal/binary forms ("0x10"), the literals "Infinity"/
-          // "NaN", and magnitudes that overflow to Infinity ("1e999"), all of
-          // which `Number()` would otherwise silently coerce.
-          const numberValue = Number(paramValue)
-          if (!decimalNumberRegexp.test(paramValue) || !Number.isFinite(numberValue))
+          const numberValue = decimalNumber(paramValue)
+          if (numberValue === undefined)
             throw new ParamValidationError(paramName, [typeToError(expectedType)])
           this.throwUnlessWithinRange(paramName, numberValue, opts)
           return numberValue as ReturnType
@@ -1082,9 +1075,10 @@ function submittedJsonForm(value: unknown): unknown {
 
 /**
  * `Params.for` never wraps a bare value into an array: a request body can tell
- * a single value from a one-element array, and single-value query arrays are
- * conformed to arrays upstream (`conformQueryArrayParamsToOpenapiShape`), so a
- * bare value here is a client error. `null` is left to the cast, which accepts
+ * a single value from a one-element array, and a single value for an array in
+ * the query, or in a form sent to an endpoint that declares one, is conformed
+ * to an array upstream (`conformQueryArrayParamsToOpenapiShape`), so a bare
+ * value here is a client error. `null` is left to the cast, which accepts
  * it only when the column or attribute allows null. (`Params.cast` and
  * `castParam`, which name an array type explicitly, still wrap.)
  */
